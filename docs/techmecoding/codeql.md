@@ -19,7 +19,8 @@ The default setup observations come from [GitHub run 46141530077](https://github
 
 1. In GitHub, open **Settings → Security → Code security and analysis** and check CodeQL's setup mode.
 2. When ready to activate this workflow, switch CodeQL from **Default** to **Advanced**. If the interface offers **Disable default setup**, use that specific control as part of the transition. GitHub can reject advanced SARIF uploads while default setup is active.
-3. Merge the reviewed PR and verify the push-triggered analysis. **Actions → CodeQL → Run workflow** can also run it on main. Verify a fresh upload for all five language entries and confirm the Windows CI helper is covered.
-4. Review any ruleset that requires an old Swift or default-setup check. Select the corresponding advanced checks as appropriate. Historical diagnostics may still appear alongside current runs.
+3. On PR #5, rerun the repository CodeQL workflow or request a new run on the current PR head. Check that all five jobs successfully upload results and that C# coverage includes the Windows CI helper. Use the workflow named **CodeQL**, not the historical **CodeQL Setup** run.
+4. Once the PR is approved and merged, verify the push-triggered analysis on main. **Actions → CodeQL → Run workflow** can start another run on main.
+5. Review any ruleset that requires an old Swift or default-setup check. Select the corresponding advanced checks as appropriate. Historical diagnostics may still appear alongside current runs.
 
 This workflow change is independent of the platform packaging and release workflows.
