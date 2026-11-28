@@ -3,6 +3,7 @@ name: Component Fixtures
 on:
   push:
     branches:
+      - security/codeql-coverage
       - main
       - 'release/*'
   pull_request:
