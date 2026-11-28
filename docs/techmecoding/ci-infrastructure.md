@@ -27,3 +27,11 @@ Standard hosted runners are free for public repositories under GitHub's current 
 ## After approval
 
 After PR #5 is merged and CodeQL uploads succeed, update each of PRs #1–#4 from main without force-pushing, then let its tests and scans run on the new merge base. Check that the branch remains focused on its security fix and inspect its latest PR Gate, Screenshots & Tests and CodeQL results. Merge each security PR only after separate approval.
+
+## Validation evidence
+
+- All workflow definitions passed actionlint after expanding YAML aliases for the local linter. The Detect Changes action also passed a local PR-context check for selecting the relevant downstream test suites. Validate the GitHub job and full downstream gate on the first PR or merge group that runs the repaired Code OSS workflow.
+- The hosted [fixture rehearsal](https://github.com/clark-2468/TMC/actions/runs/46192940861) ran from a cold checkout. Screenshots rendered, matched the baseline and uploaded successfully. The Linux job reported x86_64, four CPUs, 15 GiB visible RAM and 88 GB free on the workspace filesystem at startup. The repair-branch trigger used for this rehearsal was temporary. The workflow now has a manual dispatch entry.
+- [Copilot Setup Steps](https://github.com/clark-2468/TMC/actions/runs/46192760117) passed on the hosted Linux runner, including the root and remote installs.
+- [Advanced CodeQL](https://github.com/clark-2468/TMC/actions/runs/46191793308) reached SARIF processing on Actions, C#, Python and Rust. GitHub rejected those uploads while default setup was enabled. JavaScript/TypeScript in that run was cancelled. The repository settings transition is still required.
+- The existing [native v1.0.0 build](https://github.com/clark-2468/TMC/actions/runs/46161005200) passed on all four release targets. This PR leaves those workflows intact. The hosted-runner migration of the inherited Windows WSL, macOS reusable tests and workspace-image producer still needs execution on its applicable triggers. The macOS reusable product-test workflow already had no active caller in the PR workflow. Native macOS build and release jobs run separately.

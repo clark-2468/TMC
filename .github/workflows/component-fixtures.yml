@@ -1,9 +1,9 @@
 name: Component Fixtures
 
 on:
+  workflow_dispatch:
   push:
     branches:
-      - security/codeql-coverage
       - main
       - 'release/*'
   pull_request:
@@ -72,9 +72,7 @@ jobs:
         env:
           COMPONENT_EXPLORER_STATIC_BUILD: 1
 
-      # Pushes to main save this cache, so pull requests don't download the browsers. Also with a
-      # workspace image, whose browsers are only Chromium's headless shell: the action points
-      # PLAYWRIGHT_BROWSERS_PATH at the cached browsers in the workspace instead.
+      # Pushes warm the Chromium cache for subsequent pull requests.
       - name: Restore Playwright browsers
         uses: ./.github/actions/restore-playwright
         with:
@@ -86,6 +84,7 @@ jobs:
         working-directory: test/componentFixtures/playwright
 
       - name: Run Playwright fixture tests
+        timeout-minutes: 20
         run: pnpm exec playwright test
         working-directory: test/componentFixtures/playwright
 
@@ -153,8 +152,7 @@ jobs:
           name: component-explorer
           path: .build/rspack-serve-out/
 
-      # Pushes to main save this cache, so pull requests don't download the browsers. Also with a
-      # workspace image (see Playwright Fixture Tests).
+      # Pushes warm the Chromium cache for subsequent pull requests.
       - name: Restore Playwright browsers
         uses: ./.github/actions/restore-playwright
         with:
