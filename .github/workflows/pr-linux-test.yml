@@ -52,7 +52,7 @@ on:
       runner:
         description: The runner of the jobs. The merge queue and the pull requests to release branches pass dedicated runners (see the top of pr.yml)
         type: string
-        default: vscode-large-runners-ubuntu-8-core
+        default: ubuntu-24.04
 
 permissions:
   contents: read
@@ -142,7 +142,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WORKSPACE_IMAGE_BRANCH: ${{ inputs.workspace_image_branch }}
 
-      - name: Checkout microsoft/vscode
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
