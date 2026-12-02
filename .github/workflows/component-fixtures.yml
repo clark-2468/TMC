@@ -1,6 +1,7 @@
 name: Component Fixtures
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -18,11 +19,6 @@ on:
 
 permissions:
   contents: read
-  statuses: write
-  pull-requests: write
-  id-token: write
-  # Finds and downloads the workspace image (see .github/workflows/workspace_image/README.md)
-  actions: read
 
 concurrency:
   group: component-fixtures-${{ github.event.pull_request.number || github.sha }}
@@ -31,74 +27,20 @@ concurrency:
 jobs:
   playwright:
     name: Playwright Fixture Tests
-    # The merge queue and the pull requests to release branches run on dedicated runners, like pr.yml (see the comment at the top of its jobs)
-    runs-on: &runner ${{ (github.event_name == 'merge_group' || startsWith(github.base_ref, 'release/')) && 'vscode-large-runners-ubuntu-8-core-merge-queue' || 'vscode-large-runners-ubuntu-8-core' }}
+    runs-on: &runner ubuntu-24.04
     steps:
-      # The jobs start from a workspace image of main, like the test jobs of pr.yml (see
-      # .github/workflows/workspace_image/README.md): its dependencies are installed, and its .git
-      # holds the commit it was built at, so the checkout writes and the install steps install only
-      # what changed since. Its scripts run before the checkout, so they come from the API, at the
-      # commit that the job tests, as in pr-workspace-images.yml. Without an image, or on any error,
-      # the install steps install everything, without the pnpm store cache. Screenshots reuses these
-      # steps.
-      - &image-scripts
-        name: Download the workspace image scripts
-        id: image-scripts
-        continue-on-error: true
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Report runner capacity
         run: |
-          set -euo pipefail
-          dir="$RUNNER_TEMP/workspace-image"
-          mkdir -p "$dir"
-          echo '{ "type": "module" }' > "$dir/package.json"
-          # The scripts keep their folders below workspace_image, such as win32/vhd.ps1
-          files=(.nvmrc .github/workflows/workspace_image/{image.ts,win32/vhd.ps1,win32/Vhd.cs})
-          args=()
-          for file in "${files[@]}"; do
-            args+=(-o "$dir/${file#.github/workflows/workspace_image/}" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/$file?ref=$GITHUB_SHA")
-          done
-          curl -fsSL --retry 3 --parallel --create-dirs -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw' "${args[@]}"
-          for file in "${files[@]}"; do
-            [ -s "$dir/${file#.github/workflows/workspace_image/}" ]
-          done
-          echo "node-version=$(tr -d '[:space:]' < "$dir/.nvmrc")" >> "$GITHUB_OUTPUT"
-
-      - &image-node
-        name: Setup Node.js
-        if: steps.image-scripts.outcome == 'success'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ steps.image-scripts.outputs.node-version }}
-
-      # An ext4 volume, which a loop device mounts at the parent of the workspace. image.ts gives up
-      # before the timeout of the step, and then unmounts the image, so that the job sets up as
-      # without an image. Pull requests and pushes use the images of their base branch or branch:
-      # pr-workspace-images.yml only builds those of main.
-      - &image-restore
-        name: Restore the workspace image
-        id: image
-        if: steps.image-scripts.outcome == 'success'
-        continue-on-error: true
-        timeout-minutes: 5
-        working-directory: ${{ runner.temp }}
-        run: node "$RUNNER_TEMP/workspace-image/image.ts" restore --name workspace-image-linux-x64.img --branch "$WORKSPACE_IMAGE_BRANCH" --timeout-seconds 240
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # The merge queue, whose temporary branches have no images, uses the images of main
-          WORKSPACE_IMAGE_BRANCH: ${{ github.base_ref || github.event_name == 'merge_group' && 'main' || github.ref_name }}
+          uname -m
+          nproc
+          free -h
+          df -h "${GITHUB_WORKSPACE}"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 1
-          # With a workspace image, keeps its untracked files, such as node_modules, and reuses its .git
-          clean: ${{ steps.image.outputs.used != 'true' }}
 
-      - &node-without-image
+      - &setup-node
         name: Setup Node.js
-        if: steps.image-scripts.outcome != 'success'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -130,9 +72,7 @@ jobs:
         env:
           COMPONENT_EXPLORER_STATIC_BUILD: 1
 
-      # Pushes to main save this cache, so pull requests don't download the browsers. Also with a
-      # workspace image, whose browsers are only Chromium's headless shell: the action points
-      # PLAYWRIGHT_BROWSERS_PATH at the cached browsers in the workspace instead.
+      # Pushes warm the Chromium cache for subsequent pull requests.
       - name: Restore Playwright browsers
         uses: ./.github/actions/restore-playwright
         with:
@@ -144,6 +84,7 @@ jobs:
         working-directory: test/componentFixtures/playwright
 
       - name: Run Playwright fixture tests
+        timeout-minutes: 20
         run: pnpm exec playwright test
         working-directory: test/componentFixtures/playwright
 
@@ -156,11 +97,18 @@ jobs:
 
   screenshots:
     name: Screenshots
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
     runs-on: *runner
     steps:
-      - *image-scripts
-      - *image-node
-      - *image-restore
+      - name: Report runner capacity
+        run: |
+          uname -m
+          nproc
+          free -h
+          df -h "${GITHUB_WORKSPACE}"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -169,10 +117,8 @@ jobs:
           # when the target branch has advanced since the PR was opened. Full
           # clone would be wasteful for this large repo, so cap at 150.
           fetch-depth: 150
-          # With a workspace image, keeps its untracked files, such as node_modules, and reuses its .git
-          clean: ${{ steps.image.outputs.used != 'true' }}
 
-      - *node-without-image
+      - *setup-node
 
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
@@ -206,8 +152,7 @@ jobs:
           name: component-explorer
           path: .build/rspack-serve-out/
 
-      # Pushes to main save this cache, so pull requests don't download the browsers. Also with a
-      # workspace image (see Playwright Fixture Tests).
+      # Pushes warm the Chromium cache for subsequent pull requests.
       - name: Restore Playwright browsers
         uses: ./.github/actions/restore-playwright
         with:
@@ -315,7 +260,7 @@ jobs:
 
       - name: Get OIDC token (non-fork only)
         id: oidc
-        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: vars.TMC_ENABLE_UPSTREAM_SCREENSHOT_SERVICE == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
         run: |
           TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://hediet-screenshots.azurewebsites.net" \
@@ -349,7 +294,7 @@ jobs:
 
       - name: Fetch base commit manifest
         id: base_manifest
-        if: steps.base.outputs.base_sha != ''
+        if: vars.TMC_ENABLE_UPSTREAM_SCREENSHOT_SERVICE == 'true' && steps.base.outputs.base_sha != ''
         env:
           BASE_SHA: ${{ steps.base.outputs.base_sha }}
         run: |
@@ -371,7 +316,7 @@ jobs:
 
       - name: Diff screenshots
         id: diff
-        if: always() && steps.base.outputs.base_sha != ''
+        if: always() && steps.base_manifest.outputs.path != ''
         run: |
           node build/lib/screenshotDiffReport.ts \
             https://hediet-screenshots.azurewebsites.net \
@@ -511,39 +456,6 @@ jobs:
         run: |
           echo "::error::One or more component fixtures failed to render. See the 'Check fixture errors' step for details."
           exit 1
-      # - name: Set check title
-      #   env:
-      #     GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      #   run: |
-      #     REPORT="test/componentFixtures/.screenshots/report/report.json"
-      #     STATE="success"
-      #     if [ -f "$REPORT" ]; then
-      #       CHANGED=$(node -e "const r = require('./$REPORT'); console.log(r.summary.added + r.summary.removed + r.summary.changed)")
-      #       TITLE="⚠ ${CHANGED} screenshots changed"
-      #       BLOCKS_CI=$(node -e "
-      #         const r = require('./$REPORT');
-      #         const blocking = Object.entries(r.fixtures).filter(([, f]) =>
-      #           f.status !== 'unchanged' && (f.labels || []).includes('blocks-ci')
-      #         );
-      #         if (blocking.length > 0) {
-      #           console.log(blocking.map(([name]) => name).join(', '));
-      #         }
-      #       ")
-      #       if [ -n "$BLOCKS_CI" ]; then
-      #         STATE="failure"
-      #         TITLE="❌ ${CHANGED} screenshots changed (blocks CI: ${BLOCKS_CI})"
-      #       fi
-      #     else
-      #       TITLE="✅ Screenshots match"
-      #     fi
-
-      #     SHA="${{ github.event.pull_request.head.sha || github.sha }}"
-      #     DETAILS_URL="https://hediet-ghartifactpreview.azurewebsites.net/${{ github.repository }}/run/${{ github.run_id }}/component-explorer/___explorer.html?report=./screenshot-report/report.json&search=changed"
-
-      #     gh api "repos/${{ github.repository }}/statuses/$SHA" \
-      #       --input - <<EOF || echo "::warning::Could not create commit status (expected for fork PRs)"
-      #     {"state":"$STATE","target_url":"$DETAILS_URL","description":"$TITLE","context":"Component Screenshots"}
-      #     EOF
 
   component-fixtures:
     name: Screenshots & Tests

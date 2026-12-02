@@ -69,6 +69,7 @@ class TestContextViewService implements IContextViewService {
 
 suite('IssueReporterOverlay', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
+	const vscodeIssueReporterUri = URI.parse('https://github.com/microsoft/vscode/issues/new');
 	const screenshot = { dataUrl: issueReporterImageFixture, width: 48, height: 32 };
 	const annotatedScreenshot = { dataUrl: 'data:image/png;base64,YW5ub3RhdGVk', width: 24, height: 16 };
 	const attachment: IIssueReporterFileAttachment = { filePath: '/owned/bundle.zip', name: 'bundle.zip', mimeType: 'application/zip' };
@@ -836,7 +837,7 @@ suite('IssueReporterOverlay', () => {
 		});
 
 		test('clears uploaded badges on destination changes and ignores late upload feedback', async () => {
-			const { overlay, files, data, selectRepository } = createReporter({ additionalRepositories: ['owner/other'] });
+			const { overlay, files, data, selectRepository } = createReporter({ uri: vscodeIssueReporterUri, additionalRepositories: ['owner/other'] });
 			const ready = attachedFile('file');
 			overlay.restoreAttachments([ready]);
 			const destination = resolveIssueReporterTarget(data, product)!.url;
@@ -1066,18 +1067,18 @@ suite('IssueReporterOverlay', () => {
 
 	for (const additionalRepositories of [undefined, [], ['microsoft/vscode']]) {
 		test(`does not reveal a useless repository menu for ${JSON.stringify(additionalRepositories)}`, () => {
-			const { container, data } = createReporter({ additionalRepositories });
+			const { container, data } = createReporter({ uri: vscodeIssueReporterUri, additionalRepositories });
 			assert.deepStrictEqual({ menu: !!container.querySelector('.issue-reporter-repository-picker'), target: container.querySelector('.wizard-target-status')?.textContent }, { menu: false, target: `Issue will be opened in ${getRepository(data)}` });
 		});
 	}
 
 	test('Agents Window is an issue source, not an implicit private destination', () => {
-		const { container, data } = createReporter({ isSessionsWindow: true, issueSource: undefined, additionalRepositories: ['owner/second'] });
+		const { container, data } = createReporter({ uri: vscodeIssueReporterUri, isSessionsWindow: true, issueSource: undefined, additionalRepositories: ['owner/second'] });
 		assert.deepStrictEqual({ source: data.issueSource, destination: data.issueRepository, menu: !!container.querySelector('.issue-reporter-repository-picker') }, { source: IssueSource.AgentsWindow, destination: undefined, menu: true });
 	});
 
 	test('retains ordered repository choices and submitted destination through model updates', async () => {
-		const { overlay, container, data, preview, selectRepository, getMenu } = createReporter({ additionalRepositories: ['MICROSOFT/VSCODE', 'owner/second', 'team/third', 'TEAM/THIRD'] });
+		const { overlay, container, data, preview, selectRepository, getMenu } = createReporter({ uri: vscodeIssueReporterUri, additionalRepositories: ['MICROSOFT/VSCODE', 'owner/second', 'team/third', 'TEAM/THIRD'] });
 		const repository = getRepository(data);
 		container.querySelector<HTMLElement>('.issue-reporter-repository-picker')!.click();
 		const choices = getMenu()?.getActions().map(action => action.label);
@@ -1091,7 +1092,7 @@ suite('IssueReporterOverlay', () => {
 	});
 
 	test('source changes retain the product destination and repository changes invalidate previews', async () => {
-		const { overlay, container, data, preview, selectRepository, setText } = createReporter({ additionalRepositories: ['owner/second', 'team/third'] });
+		const { overlay, container, data, preview, selectRepository, setText } = createReporter({ uri: vscodeIssueReporterUri, additionalRepositories: ['owner/second', 'team/third'] });
 		setText('User-edited report');
 		await selectRepository('owner/second');
 		container.querySelector<HTMLElement>('[data-source="marketplace"]')!.click();

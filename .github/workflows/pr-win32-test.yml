@@ -46,9 +46,9 @@ on:
         type: string
         default: main
       runner:
-        description: The runner of the jobs except Electron-Smoke (WSL), which runs on its 1ES pool. The merge queue and the pull requests to release branches pass dedicated runners (see the top of pr.yml)
+        description: GitHub-hosted x64 Windows runner for the Windows jobs
         type: string
-        default: vscode-large-runners-windows-8-core
+        default: windows-2025
 
 permissions:
   contents: read
@@ -147,13 +147,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WORKSPACE_IMAGE_BRANCH: ${{ inputs.workspace_image_branch }}
 
-      # The larger runners keep the workspace on the OS disk, where creating many small files, such as
-      # extracting node_modules, takes twice as long as on the 1ES runners' temporary disk. A Dev Drive in
-      # a VHDX on the same disk is faster than both. It is mounted at the parent of the workspace, so that
-      # the workspace keeps its path and is an ordinary, empty folder for actions/checkout, which cannot
-      # clear the root of a volume. The WSL smoke test job runs on the 1ES pool (see the runs-on of
-      # electron-smoke-wsl), and WSL cannot open folders on a volume that is mounted in a folder of drive C:
-      # anyway.
+      # A Dev Drive speeds up dependency extraction when supported. WSL uses
+      # the ordinary workspace because it cannot open this mounted volume.
       - name: Move the workspace to a Dev Drive
         if: ${{ steps.image.outputs.used != 'true' && env.WSL_SMOKE_TESTS != 'true' }}
         shell: pwsh
@@ -188,7 +183,7 @@ jobs:
           }
           exit 0
 
-      - name: Checkout microsoft/vscode
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
@@ -669,7 +664,9 @@ jobs:
         continue-on-error: true
         with:
           name: ${{ format('logs-windows-{0}-{1}-{2}', env.VSCODE_ARCH, env.ARTIFACT_NAME, github.run_attempt) }}
-          path: .build/logs
+          path: |
+            .build/logs
+            test-results/*.xml
           if-no-files-found: ignore
 
   # The node.js integration tests (up to about 6.5 minutes when the plan selects many) and the extension
@@ -744,8 +741,6 @@ jobs:
 
   # Running every Electron smoke test takes one machine up to about 20 minutes, the timeout of the
   # step, so the shards split them over parallel machines (see .github/skills/smoke-tests/SKILL.md).
-  # The WSL Dev Container suite runs in its own job (electron-smoke-wsl), so that the shards use the
-  # workspace images on the larger runners.
   electron-smoke-1:
     name: Electron-Smoke (shard 1/3)
     if: ${{ inputs.electron_smoke_affected }}
@@ -782,17 +777,12 @@ jobs:
       SMOKE_SHARD_TOTAL: '3'
     steps: *steps
 
-  # The WSL Dev Container suite and the WSL Kerberos proxy smoke tests. The WSL setup runs in the
-  # background while the job installs and builds. GitHub-hosted Windows runners intermittently freeze
-  # while WSL2 provisions a distribution (https://github.com/actions/runner-images/issues/14938): the
-  # step timeout never fires, no log is kept, and the job only fails when GitHub notices that it lost
-  # the runner, about 45 minutes later. That happened in 3 of about 90 runs of the WSL smoke tests on
-  # the larger runners, and in none of about 740 on the 1ES pool, so this job runs on the 1ES pool.
-  # JobId must be unique per job.
+  # Hosted WSL startup can stall. Bound the job and keep its result in the test gate.
   electron-smoke-wsl:
     name: Electron-Smoke (WSL)
     if: ${{ inputs.electron_smoke_affected }}
-    runs-on: [ self-hosted, 1ES.Pool=1es-vscode-oss-windows-2022-x64, "JobId=windows-test-wsl-smoke-${{ github.run_id }}-${{ github.run_number }}-${{ github.run_attempt }}" ]
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
     env:
       ARTIFACT_NAME: electron-smoke-wsl
       ELECTRON_TESTS: 'true'
