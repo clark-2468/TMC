@@ -489,9 +489,8 @@ suite('Detect Changes', () => {
 		]);
 	});
 
-	test('pull requests to main skip the Windows jobs, which the merge queue runs, and the merge queue and pull requests to release branches run on dedicated runners', () => {
+	test('Windows jobs run for the merge queue and release branches and CI uses standard hosted runners', () => {
 		const { jobs } = loadWorkflow();
-		const runner = (os: string) => `\${{ (github.event_name == 'merge_group' || startsWith(github.base_ref, 'release/')) && 'vscode-large-runners-${os}-8-core-merge-queue' || 'vscode-large-runners-${os}-8-core' }}`;
 		const runsOn = [
 			...Object.values(jobs).map(job => job['runs-on']),
 			...[...testJobs().values()].map(test => resolveInput(test, test.job['runs-on'])),
@@ -500,11 +499,10 @@ suite('Detect Changes', () => {
 		assert.deepStrictEqual({
 			// Pull requests to release branches, which have no merge queue, run them.
 			skippedByPullRequestsToMain: Object.entries(jobs).filter(([, job]) => job.if?.includes(`(github.event_name == 'merge_group' || github.base_ref != 'main')`)).map(([id]) => id),
-			// Windows / Electron-Smoke (WSL) runs on its 1ES pool.
-			runners: [...new Set(runsOn.filter(value => typeof value === 'string'))].sort(),
+			runners: [...new Set(runsOn)].sort(),
 		}, {
 			skippedByPullRequestsToMain: ['windows-tests', 'copilot-windows-tests', 'chat-lib-windows-tests'],
-			runners: [runner('ubuntu'), runner('windows')].sort(),
+			runners: ['ubuntu-24.04', 'windows-2025'],
 		});
 	});
 
