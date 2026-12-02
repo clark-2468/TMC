@@ -9,7 +9,7 @@
 | `macos-15` | ARM64 | 3 M1 cores, 7 GB RAM, 14 GB published SSD allocation | macOS test workflow and existing Apple Silicon builds |
 | `macos-15-intel` | x64 | 4 vCPU, 14 GB RAM, 14 GB published SSD allocation | Existing Intel release build |
 
-These are GitHub's standard public-runner specifications. Actual free workspace space depends on the runner image and installed tools. Private-repository Linux and Windows standard capacity is lower. Fixture jobs log measured CPU, memory and disk. Former 8-core pools had more headroom. Compile & Hygiene runs its independent build and type checks sequentially to reduce peak memory use. Linux test artifacts include available XML reports. WSL provisioning on hosted Windows can also stall. The WSL smoke job has a 60-minute limit and remains part of the test gate alongside the three Windows Electron smoke shards.
+These are GitHub's standard public-runner specifications. Actual free workspace space depends on the runner image and installed tools. Private-repository Linux and Windows standard capacity is lower. Fixture jobs log measured CPU, memory and disk. Former 8-core pools had more headroom. Compile & Hygiene runs its independent build and type checks sequentially to reduce peak memory use. Linux and Windows test artifacts include available XML reports. WSL provisioning on hosted Windows can also stall. The WSL smoke job has a 60-minute limit and remains part of the test gate alongside the three Windows Electron smoke shards.
 
 ## Repository-wide review
 

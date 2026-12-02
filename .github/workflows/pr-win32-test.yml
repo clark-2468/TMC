@@ -664,7 +664,9 @@ jobs:
         continue-on-error: true
         with:
           name: ${{ format('logs-windows-{0}-{1}-{2}', env.VSCODE_ARCH, env.ARTIFACT_NAME, github.run_attempt) }}
-          path: .build/logs
+          path: |
+            .build/logs
+            test-results/*.xml
           if-no-files-found: ignore
 
   # The node.js integration tests (up to about 6.5 minutes when the plan selects many) and the extension
