@@ -126,7 +126,7 @@ async function manageEnvironment(accessor: ServicesAccessor, install: boolean): 
 			return;
 		}
 		args = ['-I', '-m', 'venv', venv.fsPath];
-		detail = localize('pythonCreateEnvironmentDetail', "Environment: {0}\nInterpreter: {1}\n\nA virtual environment keeps this project’s packages separate from other projects.", venv.fsPath, executable.fsPath);
+		detail = localize('pythonCreateEnvironmentDetail', "Environment: {0}\nInterpreter: {1}\n\nA virtual environment keeps this project\u2019s packages separate from other projects.", venv.fsPath, executable.fsPath);
 	}
 
 	const { confirmed } = await dialog.confirm({

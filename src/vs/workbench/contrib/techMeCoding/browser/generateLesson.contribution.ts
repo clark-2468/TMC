@@ -18,7 +18,7 @@ import { pickOpenAIModel, requestOpenAILessonText } from './openAILessonModel.js
 
 const generationInstructions = [
 	'Create a TechMeCoding lesson for a beginner learning Python. Use British English, explain unfamiliar terms, and give one actionable instruction per step.',
-	'Return a single valid JSON object with only these fields: "version": 1, "title" (max 120 characters), "objective" (max 2,000), and "steps" (1–30 objects).',
+	'Return a single valid JSON object with only these fields: "version": 1, "title" (max 120 characters), "objective" (max 2,000), and "steps" (1\u201330 objects).',
 	'Each step has "title" (max 120), "instruction" and "check" (max 2,000 each), and optional "code" (Python text, max 4,000). Required text must be non-empty.',
 	'A step can also have an optional "exercise" with "prompt" (max 2,000), "expectedAnswer" (max 1,000), and optional "hint" (max 2,000). Use an exercise only for an unambiguous text answer.',
 	'Use deterministic examples with no network or external packages. Omit animation, Markdown fences and any extra keys. Escape line breaks in strings and end the response after the JSON object.',

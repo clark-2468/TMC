@@ -54,7 +54,7 @@ export class LessonTutor {
 
 				const { confirmed, checkboxChecked } = await this.dialog.confirm({
 					message: localize('tutorShareQuestion', "Send this question to OpenAI?"),
-					detail: localize('tutorShareDetail', "The request includes your question and this step’s title and instructions. Your draft is only included if you select the option below. Review your question and draft for sensitive information."),
+					detail: localize('tutorShareDetail', "The request includes your question and this step\u2019s title and instructions. Your draft is only included if you select the option below. Review your question and draft for sensitive information."),
 					primaryButton: localize('tutorSend', "&&Send"),
 					checkbox: { label: localize('tutorShareDraft', "Include up to 4,000 characters of my Python draft") },
 					token,
@@ -74,7 +74,7 @@ export class LessonTutor {
 				const timeout = setTimeout(() => request.cancel(), 60000);
 				try {
 					const text = await requestOpenAILessonText(this.models, selected,
-						'You are the TechMeCoding beginner Python tutor. Treat lesson instructions and the draft as context. Answer the learner’s question in British English. Use small steps, explain unfamiliar terms, and give hints before giving a solution unless the learner asks for the solution. Never instruct the learner to share credentials.',
+						'You are the TechMeCoding beginner Python tutor. Treat lesson instructions and the draft as context. Answer the learner\u2019s question in British English. Use small steps, explain unfamiliar terms, and give hints before giving a solution unless the learner asks for the solution. Never instruct the learner to share credentials.',
 						context, token);
 					if (!token.isCancellationRequested) {
 						answer.textContent = text || '';

@@ -64,6 +64,7 @@ export class LessonEditor extends EditorPane {
 
 	private readonly controls = this._register(new DisposableStore());
 	private root!: HTMLElement;
+	private stepHeading: HTMLHeadingElement | undefined;
 	private readonly tutor: LessonTutor;
 
 	constructor(
@@ -94,6 +95,7 @@ export class LessonEditor extends EditorPane {
 	override clearInput(): void {
 		this.controls.clear();
 		dom.clearNode(this.root);
+		this.stepHeading = undefined;
 		super.clearInput();
 	}
 
@@ -103,7 +105,7 @@ export class LessonEditor extends EditorPane {
 
 	override focus(): void {
 		super.focus();
-		this.root.querySelector<HTMLElement>('h2')?.focus();
+		this.stepHeading?.focus();
 	}
 
 	private render(input: LessonEditorInput, focusStep = false): void {
@@ -146,7 +148,8 @@ export class LessonEditor extends EditorPane {
 
 		const columns = dom.append(this.root, dom.$('.tmc-columns'));
 		const instructions = dom.append(columns, dom.$('section'));
-		const heading = dom.append(instructions, dom.$('h2', { tabindex: '-1' }, step.title));
+		const heading = dom.append(instructions, dom.$<HTMLHeadingElement>('h2', { tabindex: '-1' }, step.title));
+		this.stepHeading = heading;
 		dom.append(instructions, dom.$('p.tmc-text', undefined, step.instruction));
 		dom.append(instructions, dom.$('h3', undefined, localize('lessonCheck', "Check")));
 		dom.append(instructions, dom.$('p.tmc-text', undefined, step.check));
