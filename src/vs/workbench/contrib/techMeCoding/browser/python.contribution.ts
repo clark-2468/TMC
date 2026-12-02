@@ -95,7 +95,7 @@ async function runPythonFile(accessor: ServicesAccessor, trace: boolean): Promis
 	let interpreter: URI | undefined;
 	if (workspacePython) {
 		const selection = await quickInput.pick([
-			{ label: localize('pythonUseProjectEnvironment', "Use the project’s virtual environment"), description: workspacePython.fsPath, interpreter: workspacePython },
+			{ label: localize('pythonUseProjectEnvironment', "Use the project\u2019s virtual environment"), description: workspacePython.fsPath, interpreter: workspacePython },
 			{ label: localize('pythonBrowseForInterpreter', "Choose another interpreter…"), interpreter: undefined },
 		], { placeHolder: localize('pythonChooseProjectInterpreter', "Choose which Python interpreter to run") });
 		if (!selection) {

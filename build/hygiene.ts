@@ -23,6 +23,7 @@ const copyrightHeaderLines = [
 	' *  Licensed under the MIT License. See License.txt in the project root for license information.',
 	' *--------------------------------------------------------------------------------------------*/',
 ];
+const innoCopyrightHeaderLines = copyrightHeaderLines.map(line => line.replace(/^(?:\/\*| \*)/, ';').replace(/\*\/$/, ''));
 
 interface VinylFileWithLines extends VinylFile {
 	__lines: string[];
@@ -162,9 +163,10 @@ export function hygiene(some: NodeJS.ReadableStream | string[] | undefined, runO
 
 	const copyrights = through(function (file: VinylFileWithLines) {
 		const lines = file.__lines;
+		const expectedHeader = file.extname === '.iss' ? innoCopyrightHeaderLines : copyrightHeaderLines;
 
-		for (let i = 0; i < copyrightHeaderLines.length; i++) {
-			if (lines[i] !== copyrightHeaderLines[i]) {
+		for (let i = 0; i < expectedHeader.length; i++) {
+			if (lines[i] !== expectedHeader[i]) {
 				console.error(file.relative + ': Missing or bad copyright statement');
 				errorCount++;
 				break;
