@@ -45,6 +45,8 @@ import { registerTestIframe } from '../../../../../base/test/browser/testWindow.
 
 suite('IssueFormService', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
+	const vscodeRepository = 'microsoft/vscode';
+	const vscodeIssueReporterUri = URI.parse(`https://github.com/${vscodeRepository}/issues/new`);
 	teardown(() => restore());
 
 	function capturedScreenshot(screenshot: IIssueReporterScreenshot, id = 'screenshot'): IssueReporterAttachment {
@@ -384,10 +386,9 @@ suite('IssueFormService', () => {
 		const { service, host, data, opened, mediaUploads } = createSubmissionService(false, false, {
 			attachments: ['mp4', 'webm', 'mov'].map(extension => attachedFile({ filePath: `/owned/import.${extension}`, name: `original.${extension}`, mimeType: extension === 'mov' ? 'video/quicktime' : `video/${extension}` })),
 		});
-		const productRepository = getProductIssueRepository();
 		const privateUri = URI.parse('https://github.com/owner/private-reports/issues/new?labels=internal&assignees=maintainer');
-		for (const issueRepository of ['owner/private-reports', 'microsoft/vscode', 'owner/private-reports']) {
-			await service.submitIssue(host, { ...data, privateUri, issueRepository }, 'Imported videos', 'Description');
+		for (const issueRepository of ['owner/private-reports', vscodeRepository, 'owner/private-reports']) {
+			await service.submitIssue(host, { ...data, uri: vscodeIssueReporterUri, privateUri, issueRepository }, 'Imported videos', 'Description');
 		}
 		assert.deepStrictEqual({
 			mediaUploads,
@@ -396,14 +397,14 @@ suite('IssueFormService', () => {
 				return { path: url.pathname, labels: url.searchParams.get('labels'), assignees: url.searchParams.get('assignees'), template: url.searchParams.get('template'), privateLinks: url.searchParams.get('body')?.includes('/attachments/owner/private-reports/') };
 			}),
 		}, {
-			mediaUploads: ['owner/private-reports', productRepository].flatMap(repository => [
+			mediaUploads: ['owner/private-reports', vscodeRepository].flatMap(repository => [
 				{ repository, name: 'original.mp4', contentType: 'video/mp4' },
 				{ repository, name: 'original.webm', contentType: 'video/webm' },
 				{ repository, name: 'original.mov', contentType: 'video/quicktime' },
 			]),
 			previews: [
 				{ path: '/owner/private-reports/issues/new', labels: 'internal', assignees: 'maintainer', template: null, privateLinks: true },
-				{ path: `/${productRepository}/issues/new`, labels: null, assignees: null, template: 'bug_report.md', privateLinks: false },
+				{ path: `/${vscodeRepository}/issues/new`, labels: null, assignees: null, template: 'bug_report.md', privateLinks: false },
 				{ path: '/owner/private-reports/issues/new', labels: 'internal', assignees: 'maintainer', template: null, privateLinks: true },
 			],
 		});
@@ -411,7 +412,7 @@ suite('IssueFormService', () => {
 
 	test('does not read or upload imported videos for a fail-closed private destination', async () => {
 		const { service, host, data, fileReads, mediaUploads, opened } = createSubmissionService(false, false, { attachments: [attachedFile({ filePath: '/owned/import.mp4', name: 'original.mp4', mimeType: 'video/mp4' })] });
-		const openedPreview = await service.submitIssue(host, { ...data, issueRepository: 'owner/missing', privateUri: undefined }, 'Private report', 'Private diagnostics');
+		const openedPreview = await service.submitIssue(host, { ...data, uri: vscodeIssueReporterUri, issueRepository: 'owner/missing', privateUri: undefined }, 'Private report', 'Private diagnostics');
 		assert.deepStrictEqual({ openedPreview, fileReads, mediaUploads, opened }, { openedPreview: false, fileReads: [], mediaUploads: [], opened: [] });
 	});
 
@@ -582,6 +583,7 @@ suite('IssueFormService', () => {
 		const attachment = { filePath: '/owned/report.zip', name: 'report.zip', mimeType: 'application/zip' };
 		const { service, host, data, opened, uploadTokens, repositories, fileReads } = createSubmissionService(false, false, { attachments: [attachedFile(attachment)] });
 		let token = '';
+		data.uri = vscodeIssueReporterUri;
 		data.githubAccessToken = '';
 		data.issueRepository = 'microsoft/vscode-internalbacklog';
 		data.getGitHubAccessToken = async () => token;
@@ -627,7 +629,7 @@ suite('IssueFormService', () => {
 	test('rejects an unavailable destination before upload or open and reports the failure', async () => {
 		const { service, host, data, opened, repositories, uploads, errors } = createSubmissionService(true);
 		const result = await service.submitIssue(host, {
-			...data, issueRepository: 'owner/missing', privateUri: URI.parse('https://github.com/microsoft/vscode'),
+			...data, uri: vscodeIssueReporterUri, issueRepository: 'owner/missing', privateUri: vscodeIssueReporterUri,
 		}, 'Private title', 'Private diagnostics');
 		assert.deepStrictEqual({ result, opened, repositories, uploads, errors }, {
 			result: false, opened: [], repositories: [], uploads: [],
@@ -640,9 +642,8 @@ suite('IssueFormService', () => {
 
 	test('public and internal previews upload screenshots to their own repository, including after a retry', async () => {
 		const { service, host, data, opened, repositories, uploads } = createSubmissionService(true);
-		const productRepository = getProductIssueRepository();
-		for (const issueRepository of ['microsoft/vscode', 'microsoft/vscode-internalbacklog', 'microsoft/vscode']) {
-			await service.submitIssue(host, { ...data, issueRepository }, 'Title #1', 'Description & details');
+		for (const issueRepository of [vscodeRepository, 'microsoft/vscode-internalbacklog', vscodeRepository]) {
+			await service.submitIssue(host, { ...data, uri: vscodeIssueReporterUri, issueRepository }, 'Title #1', 'Description & details');
 		}
 		assert.deepStrictEqual({
 			repositories,
@@ -657,12 +658,12 @@ suite('IssueFormService', () => {
 				};
 			}),
 		}, {
-			repositories: [productRepository, 'microsoft/vscode-internalbacklog'],
+			repositories: [vscodeRepository, 'microsoft/vscode-internalbacklog'],
 			uploads: [
-				{ repository: productRepository, names: ['screenshot-1.png'] },
+				{ repository: vscodeRepository, names: ['screenshot-1.png'] },
 				{ repository: 'microsoft/vscode-internalbacklog', names: ['screenshot-1.png'] },
 			],
-			previews: [productRepository, 'microsoft/vscode-internalbacklog', productRepository].map(repository => ({
+			previews: [vscodeRepository, 'microsoft/vscode-internalbacklog', vscodeRepository].map(repository => ({
 				path: `/${repository}/issues/new`,
 				title: 'Title #1',
 				body: `Description & details\n\n### Attachments\n\n![screenshot-1.png](https://github.com/attachments/${repository}/screenshot-1.png)\n\n`,
@@ -675,7 +676,7 @@ suite('IssueFormService', () => {
 		const { service, host, data, opened, repositories, uploads } = createSubmissionService(true);
 		const additionalRepositories = ['owner/second', 'team/third'];
 		for (const issueRepository of ['owner/second', 'team/third', 'OWNER/SECOND']) {
-			await service.submitIssue(host, { ...data, additionalRepositories, issueRepository }, 'Title #1', 'Description');
+			await service.submitIssue(host, { ...data, uri: vscodeIssueReporterUri, additionalRepositories, issueRepository }, 'Title #1', 'Description');
 		}
 		assert.deepStrictEqual({
 			repositories, uploads,
@@ -695,10 +696,9 @@ suite('IssueFormService', () => {
 
 	test('large issue-data attachments are also isolated by destination', async () => {
 		const { service, host, data, opened, repositories, uploads } = createSubmissionService();
-		const productRepository = getProductIssueRepository();
 		const body = `Description\n\n<details><summary>Diagnostics</summary>${'x'.repeat(8000)}</details>\n\n<!-- generated by issue reporter -->`;
-		for (const issueRepository of ['microsoft/vscode', 'microsoft/vscode-internalbacklog', 'microsoft/vscode-internalbacklog']) {
-			await service.submitIssue(host, { ...data, issueRepository }, 'Large issue', body);
+		for (const issueRepository of [vscodeRepository, 'microsoft/vscode-internalbacklog', 'microsoft/vscode-internalbacklog']) {
+			await service.submitIssue(host, { ...data, uri: vscodeIssueReporterUri, issueRepository }, 'Large issue', body);
 		}
 		assert.deepStrictEqual({
 			repositories,
@@ -708,12 +708,12 @@ suite('IssueFormService', () => {
 				return { path: url.pathname, body: url.searchParams.get('body') };
 			}),
 		}, {
-			repositories: [productRepository, 'microsoft/vscode-internalbacklog', 'microsoft/vscode-internalbacklog'],
+			repositories: [vscodeRepository, 'microsoft/vscode-internalbacklog', 'microsoft/vscode-internalbacklog'],
 			uploads: [
-				{ repository: productRepository, names: ['issue-data.md'] },
+				{ repository: vscodeRepository, names: ['issue-data.md'] },
 				{ repository: 'microsoft/vscode-internalbacklog', names: ['issue-data.md'] },
 			],
-			previews: [productRepository, 'microsoft/vscode-internalbacklog', 'microsoft/vscode-internalbacklog'].map(repository => ({
+			previews: [vscodeRepository, 'microsoft/vscode-internalbacklog', 'microsoft/vscode-internalbacklog'].map(repository => ({
 				path: `/${repository}/issues/new`,
 				body: `Description\n\n### Additional Issue Data\n\n[issue-data.md](https://github.com/attachments/${repository}/issue-data.md)\n\n<!-- generated by issue reporter -->`,
 			})),
@@ -735,7 +735,7 @@ suite('IssueFormService', () => {
 
 	test('missing selected private destination fails without opening or uploading anything', async () => {
 		const { service, host, data, opened, repositories, uploads } = createSubmissionService(true);
-		const result = await service.submitIssue(host, { ...data, privateUri: undefined, issueRepository: 'owner/missing' }, 'Private', 'Private data');
+		const result = await service.submitIssue(host, { ...data, uri: vscodeIssueReporterUri, privateUri: undefined, issueRepository: 'owner/missing' }, 'Private', 'Private data');
 		assert.deepStrictEqual({ result, opened, repositories, uploads }, { result: false, opened: [], repositories: [], uploads: [] });
 	});
 
