@@ -1,0 +1,17 @@
+name: TMC macOS reusable workflow validation
+
+on:
+  push:
+    branches:
+      - ci/validate-macos-pr-tests
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  macos:
+    name: macOS
+    uses: ./.github/workflows/pr-darwin-test.yml
+    with:
+      agent_host_e2e_tests: true
