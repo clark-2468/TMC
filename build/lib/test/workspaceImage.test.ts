@@ -36,8 +36,7 @@ function loadSteps(workflow: string, job: string): readonly IStep[] {
 
 suite('workspace images', () => {
 	// image.ts finds vhd.ps1 in the win32 folder beside it, which the download keeps. The jobs of a
-	// test workflow share their steps, so its first job stands for all of them. The jobs of pr.yml
-	// and component-fixtures.yml list the jobs that start from an image.
+	// test workflow share their steps, so its first job stands for all of them.
 	test('the jobs that use the images download the scripts like the jobs that build them', () => {
 		const download = (workflow: string, job: string) => {
 			const step = loadSteps(workflow, job).find(step => step.id === 'image-scripts');
@@ -48,14 +47,22 @@ suite('workspace images', () => {
 			['pr-linux-test.yml', 'electron-unit-electron'],
 			['pr-win32-test.yml', 'electron-unit'],
 			...['compile', 'monaco-editor', 'copilot-check-test-cache', 'copilot-linux-tests', 'copilot-windows-tests', 'chat-lib-linux-tests', 'chat-lib-windows-tests'].map(job => ['pr.yml', job] as const),
-			['component-fixtures.yml', 'playwright'],
-			['component-fixtures.yml', 'screenshots'],
 		];
 		const builder = download('pr-workspace-images.yml', 'linux');
 		assert.deepEqual(
 			jobs.map(([workflow, job]) => ({ workflow, job, download: download(workflow, job) })),
 			jobs.map(([workflow, job]) => ({ workflow, job, download: builder }))
 		);
+	});
+
+	test('fixture jobs install frozen dependencies after checkout without a workspace image', () => {
+		for (const job of ['playwright', 'screenshots']) {
+			const steps = loadSteps('component-fixtures.yml', job);
+			const checkout = steps.findIndex(step => step.name === 'Checkout');
+			const install = steps.findIndex(step => step.run?.includes('pnpm install --frozen-lockfile'));
+			assert.ok(checkout >= 0 && install > checkout, `${job} must install after checkout`);
+			assert.ok(!steps.some(step => step.id === 'image-scripts' || step.id === 'image'), `${job} must use a clean checkout`);
+		}
 	});
 
 	// image.ts runs before the checkout, without the files of the repository, so it lists the inputs

@@ -46,6 +46,7 @@ interface ITestJob {
 
 /** Matches the reusable workflows that the test jobs of pr.yml call. */
 const testWorkflow = /^\.\/\.github\/workflows\/(?<file>pr-(linux|darwin|win32)-test\.yml|pr-linux-cli-test\.yml)$/;
+const runUnlessDeferredToMergeQueue = `(github.event_name == 'merge_group' || github.base_ref != 'main' || vars.TMC_USE_MERGE_QUEUE != 'true')`;
 
 /**
  * Returns the jobs of the reusable test workflows that pr.yml calls, by the names of their checks, such as
@@ -410,8 +411,7 @@ suite('Detect Changes', () => {
 		const { jobs } = loadWorkflow();
 		const tests = testJobs();
 		const declaredOutputs = Object.keys(jobs.changes.outputs ?? {});
-		// The calling jobs always run, and the jobs of their reusable workflows skip (see the test jobs in pr.yml), except
-		// the Windows one, which pull requests to main skip, as the merge queue runs it.
+		// Reusable workflows skip individual checks when unaffected. A configured merge queue can defer Windows and WebKit checks.
 		const callsOn = (name: string, condition = '!cancelled()') => ({ name, needs: 'changes', if: `\${{ ${condition} }}` });
 		const skipsWhenUnaffected = (output: string) => `\${{ needs.changes.result != 'success' || needs.changes.outputs.${output} == 'true' }}`;
 		assert.deepStrictEqual({
@@ -422,7 +422,7 @@ suite('Detect Changes', () => {
 			callers: {
 				'linux-rust-tests': callsOn('Linux'),
 				'linux-tests': callsOn('Linux'),
-				'windows-tests': callsOn('Windows', `!cancelled() && (github.event_name == 'merge_group' || github.base_ref != 'main')`),
+				'windows-tests': callsOn('Windows', `!cancelled() && ${runUnlessDeferredToMergeQueue}`),
 			},
 			checks: {
 				'Linux / CLI': skipsWhenUnaffected('cli'),
@@ -436,8 +436,7 @@ suite('Detect Changes', () => {
 				'Linux / Electron-Smoke (shard 2/3)': skipsWhenUnaffected('product-tests'),
 				'Linux / Electron-Smoke (shard 3/3)': skipsWhenUnaffected('product-tests'),
 				'Linux / Browser-Unit': skipsWhenUnaffected('selected-browser-unit-tests'),
-				// Only the merge queue runs it
-				'Linux / Browser-Unit (WebKit)': `\${{ github.event_name == 'merge_group' && (needs.changes.result != 'success' || needs.changes.outputs.selected-browser-unit-tests == 'true') }}`,
+				'Linux / Browser-Unit (WebKit)': `\${{ ${runUnlessDeferredToMergeQueue} && (needs.changes.result != 'success' || needs.changes.outputs.selected-browser-unit-tests == 'true') }}`,
 				'Linux / Browser': skipsWhenUnaffected('browser-integration'),
 				'Linux / Remote (integration)': skipsWhenUnaffected('product-tests'),
 				'Linux / Remote (smoke)': skipsWhenUnaffected('product-tests'),
@@ -489,22 +488,19 @@ suite('Detect Changes', () => {
 		]);
 	});
 
-	test('pull requests to main skip the Windows jobs, which the merge queue runs, and the merge queue and pull requests to release branches run on dedicated runners', () => {
+	test('Windows checks defer only when the merge queue is configured and CI uses standard hosted runners', () => {
 		const { jobs } = loadWorkflow();
-		const runner = (os: string) => `\${{ (github.event_name == 'merge_group' || startsWith(github.base_ref, 'release/')) && 'vscode-large-runners-${os}-8-core-merge-queue' || 'vscode-large-runners-${os}-8-core' }}`;
 		const runsOn = [
 			...Object.values(jobs).map(job => job['runs-on']),
 			...[...testJobs().values()].map(test => resolveInput(test, test.job['runs-on'])),
 			...Object.values(loadWorkflow('component-fixtures.yml').jobs).map(job => job['runs-on']),
 		].filter(value => value !== undefined);
 		assert.deepStrictEqual({
-			// Pull requests to release branches, which have no merge queue, run them.
-			skippedByPullRequestsToMain: Object.entries(jobs).filter(([, job]) => job.if?.includes(`(github.event_name == 'merge_group' || github.base_ref != 'main')`)).map(([id]) => id),
-			// Windows / Electron-Smoke (WSL) runs on its 1ES pool.
-			runners: [...new Set(runsOn.filter(value => typeof value === 'string'))].sort(),
+			deferredByMergeQueue: Object.entries(jobs).filter(([, job]) => job.if?.includes(runUnlessDeferredToMergeQueue)).map(([id]) => id),
+			runners: [...new Set(runsOn)].sort(),
 		}, {
-			skippedByPullRequestsToMain: ['windows-tests', 'copilot-windows-tests', 'chat-lib-windows-tests'],
-			runners: [runner('ubuntu'), runner('windows')].sort(),
+			deferredByMergeQueue: ['windows-tests', 'copilot-windows-tests', 'chat-lib-windows-tests'],
+			runners: ['ubuntu-24.04', 'windows-2025'],
 		});
 	});
 

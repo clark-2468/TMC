@@ -318,6 +318,7 @@ export class Chat {
 		const nameButton = page.locator(`${CHAT_MODEL_PICKER_NAME}:visible`).first();
 		const row = page.locator(ACTION_WIDGET_ROW, { hasText: modelName }).first();
 		const deadline = Date.now() + timeoutMs;
+		await this.ensureModelPickerExpanded(CHAT_MODEL_PICKER_NAME, Math.min(timeoutMs, 20_000));
 		let lastError: unknown;
 
 		while (Date.now() < deadline) {
@@ -355,24 +356,22 @@ export class Chat {
 	}
 
 	/**
-	 * Widens the panel chat (its host auxiliary bar) until the model picker leaves
-	 * its width-driven compact layout, i.e. until the inline model-config button
-	 * renders. At the auxiliary bar's default width the picker collapses to an
-	 * icon-only layout that omits the config button (and the model-name text), so
-	 * tests that drive the inline config UI must first expand the panel.
+	 * Widens the panel chat (its host auxiliary bar) until the requested picker
+	 * button is visible. At narrow widths the picker can move into overflow or
+	 * show a compact layout that omits the inline configuration button.
 	 *
 	 * The panel is widened by dragging the auxiliary bar's leading sash outward.
 	 * This is a no-op once the button is already visible, so it is safe to call
 	 * repeatedly and cheap on the common (already-expanded) path.
 	 */
-	private async ensureModelPickerExpanded(timeoutMs: number = 20_000): Promise<void> {
+	private async ensureModelPickerExpanded(selector = CHAT_MODEL_PICKER_CONFIG, timeoutMs = 20_000): Promise<void> {
 		const page = this.code.driver.currentPage;
-		const configButton = page.locator(`${CHAT_MODEL_PICKER_CONFIG}:visible`).first();
+		const button = page.locator(`${selector}:visible`).first();
 		const auxBar = page.locator(AUXILIARYBAR_PART).first();
 		const deadline = Date.now() + timeoutMs;
 
 		while (Date.now() < deadline) {
-			if (await configButton.isVisible().catch(() => false)) {
+			if (await button.isVisible().catch(() => false)) {
 				// Park the pointer away from the sash so a lingering cursor can't
 				// keep a resize hover active over the picker we're about to click.
 				await page.mouse.move(0, 0).catch(() => { /* no page */ });

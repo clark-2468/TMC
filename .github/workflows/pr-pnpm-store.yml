@@ -1,6 +1,7 @@
 name: Code OSS (pnpm store)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -37,7 +38,7 @@ jobs:
       copilot-linux: ${{ steps.detect.outputs.copilot-linux }}
       copilot-windows: ${{ steps.detect.outputs.copilot-windows }}
     steps:
-      - name: Checkout microsoft/vscode
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -52,9 +53,9 @@ jobs:
     name: Compile
     needs: caches
     if: ${{ !cancelled() && (needs.caches.result != 'success' || needs.caches.outputs.compile == 'true') }}
-    runs-on: vscode-large-runners-ubuntu-8-core
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout microsoft/vscode
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
@@ -94,7 +95,7 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-          GITHUB_TOKEN: ${{ secrets.VSCODE_OSS }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Save pnpm store cache
         if: steps.pnpm-store.outputs.cache-hit != 'true'
@@ -118,18 +119,18 @@ jobs:
         if: steps.cache-builtin-extensions.outputs.cache-hit != 'true'
         run: node build/lib/builtInExtensions.ts
         env:
-          GITHUB_TOKEN: ${{ secrets.VSCODE_OSS }}
+          GITHUB_TOKEN: ${{ github.token }}
 
   linux:
     name: Linux
     needs: caches
     if: ${{ !cancelled() && (needs.caches.result != 'success' || needs.caches.outputs.linux == 'true') }}
-    runs-on: vscode-large-runners-ubuntu-8-core
+    runs-on: ubuntu-24.04
     env:
       NPM_ARCH: x64
       VSCODE_ARCH: x64
     steps:
-      - name: Checkout microsoft/vscode
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
@@ -178,7 +179,7 @@ jobs:
             echo "pnpm install failed $i, trying again..."
           done
         env:
-          GITHUB_TOKEN: ${{ secrets.VSCODE_OSS }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Install dependencies
         if: steps.cache-electron.outputs.cache-hit != 'true'
@@ -200,7 +201,7 @@ jobs:
           VSCODE_ARCH: ${{ env.VSCODE_ARCH }}
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-          GITHUB_TOKEN: ${{ secrets.VSCODE_OSS }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Verify native optional dependency binaries
         if: steps.cache-electron.outputs.cache-hit != 'true'
@@ -213,7 +214,7 @@ jobs:
           arch: ${{ env.VSCODE_ARCH }}
           save-cache: 'true'
         env:
-          GITHUB_TOKEN: ${{ secrets.VSCODE_OSS }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       # The Linux browser tests install these browsers, see pr-linux-test.yml
       - name: Cache Playwright browsers
@@ -230,12 +231,12 @@ jobs:
   #   name: macOS
   #   needs: caches
   #   if: ${{ !cancelled() && (needs.caches.result != 'success' || needs.caches.outputs.macOS == 'true') }}
-  #   runs-on: vscode-large-runners-macos-5-core-0
+  #   runs-on: macos-15
   #   env:
   #     NPM_ARCH: arm64
   #     VSCODE_ARCH: arm64
   #   steps:
-  #     - name: Checkout microsoft/vscode
+  #     - name: Checkout repository
   #       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
   #
   #     - name: Setup Node.js
@@ -282,7 +283,7 @@ jobs:
   #         VSCODE_ARCH: ${{ env.VSCODE_ARCH }}
   #         ELECTRON_SKIP_BINARY_DOWNLOAD: 1
   #         PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-  #         GITHUB_TOKEN: ${{ secrets.VSCODE_OSS }}
+  #         GITHUB_TOKEN: ${{ github.token }}
   #         # Avoid using dlopen to load Kerberos on macOS which can cause missing libraries
   #         # https://github.com/mongodb-js/kerberos/commit/04044d2814ad1d01e77f1ce87f26b03d86692cf2
   #         # flipped the default to support legacy linux distros which shouldn't happen
@@ -304,7 +305,7 @@ jobs:
   #         arch: ${{ env.VSCODE_ARCH }}
   #         save-cache: 'true'
   #       env:
-  #         GITHUB_TOKEN: ${{ secrets.VSCODE_OSS }}
+  #         GITHUB_TOKEN: ${{ github.token }}
   #
   #     # The macOS browser tests install these browsers, see pr-darwin-test.yml
   #     - name: Cache Playwright browsers
@@ -318,7 +319,7 @@ jobs:
     name: Windows
     needs: caches
     if: ${{ !cancelled() && (needs.caches.result != 'success' || needs.caches.outputs.windows == 'true') }}
-    runs-on: vscode-large-runners-windows-8-core
+    runs-on: windows-2025
     env:
       NPM_ARCH: x64
       VSCODE_ARCH: x64
@@ -359,7 +360,7 @@ jobs:
           }
           exit 0
 
-      - name: Checkout microsoft/vscode
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
@@ -410,7 +411,7 @@ jobs:
           VSCODE_ARCH: ${{ env.VSCODE_ARCH }}
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-          GITHUB_TOKEN: ${{ secrets.VSCODE_OSS }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Verify native optional dependency binaries
         if: steps.cache-electron.outputs.cache-hit != 'true' || steps.pnpm-store.outputs.cache-hit != 'true'
@@ -427,7 +428,7 @@ jobs:
           arch: ${{ env.VSCODE_ARCH }}
           save-cache: 'true'
         env:
-          GITHUB_TOKEN: ${{ secrets.VSCODE_OSS }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       # The Windows smoke tests install this WSL release, see pr-win32-test.yml
       - name: Cache WSL installer
@@ -448,9 +449,9 @@ jobs:
     name: Copilot (Linux)
     needs: caches
     if: ${{ !cancelled() && (needs.caches.result != 'success' || needs.caches.outputs.copilot-linux == 'true') }}
-    runs-on: vscode-large-runners-ubuntu-8-core
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout microsoft/vscode
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
@@ -500,9 +501,9 @@ jobs:
     name: Copilot (Windows)
     needs: caches
     if: ${{ !cancelled() && (needs.caches.result != 'success' || needs.caches.outputs.copilot-windows == 'true') }}
-    runs-on: vscode-large-runners-windows-8-core
+    runs-on: windows-2025
     steps:
-      - name: Checkout microsoft/vscode
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js

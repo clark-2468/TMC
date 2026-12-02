@@ -13,9 +13,9 @@ on:
         type: boolean
         default: true
       runner:
-        description: The runner of the jobs. The merge queue and the pull requests to release branches pass dedicated runners (see the top of pr.yml)
+        description: GitHub-hosted Linux runner for the jobs
         type: string
-        default: vscode-large-runners-ubuntu-8-core
+        default: ubuntu-24.04
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
     env:
       CRATE_DIRECTORY: cli
     steps: &steps
-      - name: Checkout microsoft/vscode
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust
