@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import csvParse from 'csv-parse';
+import { parse } from 'csv-parse';
 import * as fs from 'fs/promises';
 import minimist from 'minimist';
 import { IAlternativeAction } from '../../src/extension/inlineEdits/node/nextEditProviderTelemetry';
@@ -28,7 +28,7 @@ async function extractFromCsv(csvContents: string): Promise<(Scoring.t | undefin
 	type CsvRecord = { Data: string };
 
 	const objects = (await new Promise<CsvRecord[]>((resolve, reject) =>
-		csvParse.parse<CsvRecord>(csvContents, options, (err, result) => {
+		parse<CsvRecord>(csvContents, options, (err, result) => {
 			if (err) {
 				reject(err);
 			} else {
