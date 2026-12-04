@@ -135,7 +135,7 @@ overrides:
   body-parser@2: 2.4.0
   follow-redirects@1: 1.16.2
   markdown-it@14: 14.3.3
-  node-forge@1: 1.4.3
+  node-forge@1: 1.4.4
   undici@7: 7.30.1
   proxy-addr@2: 2.0.8
   shell-quote@1: 1.12.0
