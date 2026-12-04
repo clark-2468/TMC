@@ -133,6 +133,7 @@ allowBuilds:
 overrides:
   '@modelcontextprotocol/sdk@1': 1.32.2
   body-parser@2: 2.4.0
+  '@gulp-sourcemaps/identity-map@2.0.1>postcss': 8.5.26
   follow-redirects@1: 1.16.2
   markdown-it@14: 14.3.3
   node-forge@1: 1.4.3
