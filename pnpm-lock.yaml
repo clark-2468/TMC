@@ -1004,8 +1004,8 @@ importers:
         specifier: ^17.2.0
         version: 17.2.0
       electron:
-        specifier: ^42.10.0
-        version: 42.10.0
+        specifier: ~42.11.18
+        version: 42.11.18
       esbuild:
         specifier: 0.28.1
         version: 0.28.1
@@ -7498,8 +7498,8 @@ packages:
   electron-to-chromium@1.5.426:
     resolution: {integrity: sha512-2Gcq6inCQs/AqfHP3f5ftCzk+pqeW2VlA1LgmPqEj2hfBO8HiZRspNYkD4HzFBe4u6lGqca4BspFr6Ix4Q400g==}
 
-  electron@42.10.0:
-    resolution: {integrity: sha512-yBWnZO8tKId0ADvGa4+imPmm3+8Kfs8MtkUPhQQJz1AjTnUUDwCTWkQEU0CrArVVL97Jo4Q/0mVcLHciicBDGQ==}
+  electron@42.11.18:
+    resolution: {integrity: sha512-hbzodG06x/l7uq+oeyob5ugv6qZBmJRWC7Uto5QEE99xSHUARz6d+++Rz+79T/ssTYTQkONW4ciTTcJuAbXKIQ==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -18254,7 +18254,7 @@ snapshots:
 
   electron-to-chromium@1.5.426: {}
 
-  electron@42.10.0:
+  electron@42.11.18:
     dependencies:
       '@electron-internal/extract-zip': 1.0.4
       '@electron/get': 5.0.0
