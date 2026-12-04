@@ -8,6 +8,8 @@ The JSON files in this folder define rulesets of microsoft/vscode, in the format
 
 [rulesets.ts](rulesets.ts) matches a file with the live ruleset of the same `name`. Every value of the file must equal the live one, while the live ruleset may have fields that the file omits, such as its id. It compares the rules by type, and a live rule that the file lacks is a difference too.
 
+For the TMC fork, a missing upstream `main merge queue` is reported as a notice; other definitions and any existing queue are still checked. If TMC adopts the queue, set the repository variable `TMC_REQUIRE_MAIN_MERGE_QUEUE` to `true` to make a missing queue fail the check. This does not change any live branch rules.
+
 ## Change a ruleset
 
 1. Edit its file in a pull request. The fields are those of the REST API, for example for the merge queue, the [`merge_queue` rule](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-merge-queue):
