@@ -111,7 +111,7 @@
     "reauth-feed": "artifacts-npm-credprovider --force"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.82.0",
+    "@anthropic-ai/sdk": "^0.93.0",
     "@devcontainers/cli": "0.88.0",
     "@microsoft/copilot-sdk": "2.0.1",
     "@hpke/core": "^1.9.0",

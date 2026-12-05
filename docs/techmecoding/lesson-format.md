@@ -2,6 +2,8 @@
 
 Save the lesson as UTF-8 JSON, for example `python-variables.tmc.json`. Open it with **File → Import Instructions…**. The importer validates the file and opens it in Learning Mode with step navigation, checks and editable Python drafts.
 
+If a lesson fails validation, the message points to the relevant field or object in the JSON. For example, `steps[1].exercise.expectedAnswer` points to the expected answer in the second step. Positions in square brackets start at zero.
+
 ## Prompt to give GPT
 
 Copy this prompt and replace the final line with your question.

@@ -47,50 +47,104 @@ function optionalString(value: unknown, max: number): value is string | undefine
 	return value === undefined || (typeof value === 'string' && value.length <= max);
 }
 
-function validFrame(value: unknown, lineCount: number): value is LessonFrame {
-	if (!isLessonRecord(value, ['line', 'caption', 'variables', 'output']) ||
-		typeof value.line !== 'number' || !Number.isInteger(value.line) || value.line < 1 || value.line > lineCount ||
-		!text(value.caption, 2000) || !optionalString(value.output, 1000) ||
-		!Array.isArray(value.variables) || value.variables.length > 12) {
-		return false;
+function frameError(value: unknown, lineCount: number, path: string): string | undefined {
+	if (!isLessonRecord(value, ['line', 'caption', 'variables', 'output'])) {
+		return path;
+	}
+	if (typeof value.line !== 'number' || !Number.isInteger(value.line) || value.line < 1 || value.line > lineCount) {
+		return `${path}.line`;
+	}
+	if (!text(value.caption, 2000)) {
+		return `${path}.caption`;
+	}
+	if (!Array.isArray(value.variables) || value.variables.length > 12) {
+		return `${path}.variables`;
+	}
+	if (!optionalString(value.output, 1000)) {
+		return `${path}.output`;
 	}
 
 	const names = new Set<string>();
-	for (const variable of value.variables) {
-		if (!isLessonRecord(variable, ['name', 'value']) || !text(variable.name, 80) ||
-			!/^[A-Za-z_][A-Za-z0-9_]*$/.test(variable.name) || names.has(variable.name) ||
-			typeof variable.value !== 'string' || variable.value.length > 200) {
-			return false;
+	for (const [index, variable] of value.variables.entries()) {
+		const variablePath = `${path}.variables[${index}]`;
+		if (!isLessonRecord(variable, ['name', 'value'])) {
+			return variablePath;
+		}
+		if (!text(variable.name, 80) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(variable.name) || names.has(variable.name)) {
+			return `${variablePath}.name`;
+		}
+		if (typeof variable.value !== 'string' || variable.value.length > 200) {
+			return `${variablePath}.value`;
 		}
 		names.add(variable.name);
 	}
-	return true;
+	return undefined;
 }
 
-function validExercise(value: unknown): value is LessonExercise {
-	return isLessonRecord(value, ['prompt', 'expectedAnswer', 'hint']) &&
-		text(value.prompt, 2000) && text(value.expectedAnswer, 1000) &&
-		(value.hint === undefined || text(value.hint, 2000));
+function exerciseError(value: unknown, path: string): string | undefined {
+	if (!isLessonRecord(value, ['prompt', 'expectedAnswer', 'hint'])) {
+		return path;
+	}
+	if (!text(value.prompt, 2000)) {
+		return `${path}.prompt`;
+	}
+	if (!text(value.expectedAnswer, 1000)) {
+		return `${path}.expectedAnswer`;
+	}
+	if (value.hint !== undefined && !text(value.hint, 2000)) {
+		return `${path}.hint`;
+	}
+	return undefined;
 }
 
-function validStep(value: unknown): value is LessonStep {
-	if (!isLessonRecord(value, ['title', 'instruction', 'check', 'code', 'animation', 'exercise']) ||
-		!text(value.title, 120) || !text(value.instruction, 2000) || !text(value.check, 2000) ||
-		!optionalString(value.code, 4000) ||
-		(value.exercise !== undefined && !validExercise(value.exercise))) {
-		return false;
+function stepError(value: unknown, path: string): string | undefined {
+	if (!isLessonRecord(value, ['title', 'instruction', 'check', 'code', 'animation', 'exercise'])) {
+		return path;
+	}
+	if (!text(value.title, 120)) {
+		return `${path}.title`;
+	}
+	if (!text(value.instruction, 2000)) {
+		return `${path}.instruction`;
+	}
+	if (!text(value.check, 2000)) {
+		return `${path}.check`;
+	}
+	const code = value.code;
+	if (!optionalString(code, 4000)) {
+		return `${path}.code`;
+	}
+	if (value.exercise !== undefined) {
+		const error = exerciseError(value.exercise, `${path}.exercise`);
+		if (error !== undefined) {
+			return error;
+		}
 	}
 
 	const animation = value.animation;
 	if (animation === undefined) {
-		return true;
+		return undefined;
 	}
-
-	const lineCount = value.code?.trim() ? value.code.split(/\r\n|\r|\n/).length : 0;
-	return isLessonRecord(animation, ['kind', 'frames']) &&
-		typeof animation.kind === 'string' && ['variables', 'loop', 'function'].includes(animation.kind) &&
-		Array.isArray(animation.frames) && animation.frames.length >= 2 && animation.frames.length <= 20 &&
-		animation.frames.every(frame => validFrame(frame, lineCount));
+	if (!isLessonRecord(animation, ['kind', 'frames'])) {
+		return `${path}.animation`;
+	}
+	if (typeof animation.kind !== 'string' || !['variables', 'loop', 'function'].includes(animation.kind)) {
+		return `${path}.animation.kind`;
+	}
+	if (!Array.isArray(animation.frames) || animation.frames.length < 2 || animation.frames.length > 20) {
+		return `${path}.animation.frames`;
+	}
+	if (!code?.trim()) {
+		return `${path}.code`;
+	}
+	const lineCount = code.split(/\r\n|\r|\n/).length;
+	for (const [index, frame] of animation.frames.entries()) {
+		const error = frameError(frame, lineCount, `${path}.animation.frames[${index}]`);
+		if (error !== undefined) {
+			return error;
+		}
+	}
+	return undefined;
 }
 
 export function parseLesson(value: unknown): { valid: true; lesson: Lesson } | { valid: false; errorPath: string } {
@@ -111,8 +165,9 @@ export function parseLesson(value: unknown): { valid: true; lesson: Lesson } | {
 	}
 	const steps: LessonStep[] = [];
 	for (const [index, step] of value.steps.entries()) {
-		if (!validStep(step)) {
-			return { valid: false, errorPath: `steps[${index}]` };
+		const errorPath = stepError(step, `steps[${index}]`);
+		if (errorPath !== undefined) {
+			return { valid: false, errorPath };
 		}
 		steps.push(step);
 	}
