@@ -163,6 +163,8 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  '@vscode/component-explorer@0.2.1-161>zod': 4.6.7
+  '@vscode/component-explorer-cli@0.2.1-163>zod': 4.6.7
   '@modelcontextprotocol/sdk@1': 1.32.2
   body-parser@2: 2.4.0
   follow-redirects@1: 1.16.2
@@ -196,7 +198,7 @@ importers:
     dependencies:
       '@anthropic-ai/sdk':
         specifier: ^0.82.0
-        version: 0.82.0(zod@4.4.3)
+        version: 0.82.0(zod@4.6.7)
       '@devcontainers/cli':
         specifier: 0.88.0
         version: 0.88.0
@@ -399,15 +401,15 @@ importers:
         specifier: ^2.4.3
         version: 2.4.3
       zod:
-        specifier: ^4.4.3
-        version: 4.4.3
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@anthropic-ai/claude-agent-sdk':
         specifier: 0.3.304
-        version: 0.3.304(@anthropic-ai/sdk@0.82.0(zod@4.4.3))(@modelcontextprotocol/sdk@1.32.2(zod@4.4.3))(zod@4.4.3)
+        version: 0.3.304(@anthropic-ai/sdk@0.82.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
-        version: 1.32.2(zod@4.4.3)
+        version: 1.32.2(zod@4.6.7)
       '@openai/codex':
         specifier: 0.163.0
         version: 0.163.0
@@ -1146,7 +1148,7 @@ importers:
         version: 0.44.0
       openai:
         specifier: ^6.7.0
-        version: 6.7.0(ws@8.21.0)(zod@4.4.3)
+        version: 6.7.0(ws@8.21.0)(zod@4.6.7)
       undici:
         specifier: 7.30.1
         version: 7.30.1
@@ -1168,7 +1170,7 @@ importers:
     devDependencies:
       '@anthropic-ai/sdk':
         specifier: ^0.82.0
-        version: 0.82.0(zod@4.4.3)
+        version: 0.82.0(zod@4.6.7)
       '@octokit/types':
         specifier: ^14.1.0
         version: 14.1.0
@@ -1561,7 +1563,7 @@ importers:
         version: 0.1.1-0
       '@vscode/web-editors':
         specifier: ^0.0.2-41
-        version: 0.0.2-76(zod@4.4.3)
+        version: 0.0.2-76(zod@4.6.7)
       dompurify:
         specifier: ^3.4.10
         version: 3.4.16
@@ -1619,7 +1621,7 @@ importers:
         version: 1.57.0
       '@vscode/hubrpc':
         specifier: 0.0.2-20
-        version: 0.0.2-20(zod@4.4.3)
+        version: 0.0.2-20(zod@4.6.7)
       '@vscode/markdown-it-katex':
         specifier: ^1.1.1
         version: 1.1.1
@@ -1642,8 +1644,8 @@ importers:
         specifier: 0.5.0
         version: 0.5.0
       zod:
-        specifier: 4.4.3
-        version: 4.4.3
+        specifier: 4.6.7
+        version: 4.6.7
 
   extensions/markdown-language-features/test-workspace/checkbox-count-extension:
     dependencies:
@@ -1700,7 +1702,7 @@ importers:
         version: 1.0.1(mermaid@12.2.0)(playwright-core@1.61.0-alpha-2026-06-04)
       '@vscode/web-editors':
         specifier: ^0.0.2-104
-        version: 0.0.2-104(zod@4.4.3)
+        version: 0.0.2-104(zod@4.6.7)
       mermaid:
         specifier: ^12.2.0
         version: 12.2.0
@@ -1719,7 +1721,7 @@ importers:
         version: 0.0.36
       '@vscode/hubrpc':
         specifier: 0.0.2-54
-        version: 0.0.2-54(zod@4.4.3)
+        version: 0.0.2-54(zod@4.6.7)
       playwright:
         specifier: ^1.61.1
         version: 1.61.1
@@ -1727,8 +1729,8 @@ importers:
         specifier: ^5.7.0
         version: 5.7.0
       zod:
-        specifier: 4.4.3
-        version: 4.4.3
+        specifier: 4.6.7
+        version: 4.6.7
 
   extensions/microsoft-authentication:
     dependencies:
@@ -12247,9 +12249,6 @@ packages:
   zod@3.25.76:
     resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
 
-  zod@4.4.3:
-    resolution: {integrity: sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==}
-
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
@@ -12289,11 +12288,11 @@ snapshots:
   '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.304':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk@0.3.304(@anthropic-ai/sdk@0.82.0(zod@4.4.3))(@modelcontextprotocol/sdk@1.32.2(zod@4.4.3))(zod@4.4.3)':
+  '@anthropic-ai/claude-agent-sdk@0.3.304(@anthropic-ai/sdk@0.82.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@anthropic-ai/sdk': 0.82.0(zod@4.4.3)
-      '@modelcontextprotocol/sdk': 1.32.2(zod@4.4.3)
-      zod: 4.4.3
+      '@anthropic-ai/sdk': 0.82.0(zod@4.6.7)
+      '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
+      zod: 4.6.7
     optionalDependencies:
       '@anthropic-ai/claude-agent-sdk-darwin-arm64': 0.3.304
       '@anthropic-ai/claude-agent-sdk-darwin-x64': 0.3.304
@@ -12310,11 +12309,11 @@ snapshots:
     optionalDependencies:
       zod: 3.25.76
 
-  '@anthropic-ai/sdk@0.82.0(zod@4.4.3)':
+  '@anthropic-ai/sdk@0.82.0(zod@4.6.7)':
     dependencies:
       json-schema-to-ts: 3.1.1
     optionalDependencies:
-      zod: 4.4.3
+      zod: 4.6.7
 
   '@apidevtools/json-schema-ref-parser@11.9.3':
     dependencies:
@@ -14810,7 +14809,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@modelcontextprotocol/sdk@1.32.2(zod@4.4.3)':
+  '@modelcontextprotocol/sdk@1.32.2(zod@4.6.7)':
     dependencies:
       '@hono/node-server': 1.19.17(hono@4.13.13)
       ajv: 8.18.0
@@ -14827,8 +14826,8 @@ snapshots:
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
       raw-body: 3.0.2
-      zod: 4.4.3
-      zod-to-json-schema: 3.25.2(zod@4.4.3)
+      zod: 4.6.7
+      zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
@@ -16154,14 +16153,14 @@ snapshots:
 
   '@vscode/component-explorer-cli@0.2.1-163(playwright@1.61.1)(typanion@3.14.0)':
     dependencies:
-      '@modelcontextprotocol/sdk': 1.32.2(zod@4.4.3)
+      '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       clipanion: 4.0.0-rc.4(typanion@3.14.0)
       express: 5.2.1
       istanbul-lib-coverage: 3.2.2
       playwright: 1.61.1
       v8-to-istanbul: 9.3.0
       vite-plugin-istanbul: 7.2.1
-      zod: 4.4.3
+      zod: 4.6.7
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
@@ -16171,7 +16170,7 @@ snapshots:
     dependencies:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
-      zod: 4.4.3
+      zod: 4.6.7
 
   '@vscode/copilot-api@0.5.2': {}
 
@@ -16279,20 +16278,20 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@vscode/hubrpc@0.0.2-20(zod@4.4.3)':
+  '@vscode/hubrpc@0.0.2-20(zod@4.6.7)':
     dependencies:
       '@hpke/core': 1.9.0
       ws: 8.21.3
-      zod: 4.4.3
+      zod: 4.6.7
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@vscode/hubrpc@0.0.2-54(zod@4.4.3)':
+  '@vscode/hubrpc@0.0.2-54(zod@4.6.7)':
     dependencies:
       '@hpke/core': 1.9.0
       ws: 8.22.0
-      zod: 4.4.3
+      zod: 4.6.7
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -16553,9 +16552,9 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@vscode/web-editors@0.0.2-104(zod@4.4.3)':
+  '@vscode/web-editors@0.0.2-104(zod@4.6.7)':
     dependencies:
-      '@vscode/hubrpc': 0.0.2-54(zod@4.4.3)
+      '@vscode/hubrpc': 0.0.2-54(zod@4.6.7)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -16569,9 +16568,9 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@vscode/web-editors@0.0.2-76(zod@4.4.3)':
+  '@vscode/web-editors@0.0.2-76(zod@4.6.7)':
     dependencies:
-      '@vscode/hubrpc': 0.0.2-20(zod@4.4.3)
+      '@vscode/hubrpc': 0.0.2-20(zod@4.6.7)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -21156,10 +21155,10 @@ snapshots:
       ws: 8.21.0
       zod: 3.25.76
 
-  openai@6.7.0(ws@8.21.0)(zod@4.4.3):
+  openai@6.7.0(ws@8.21.0)(zod@4.6.7):
     optionalDependencies:
       ws: 8.21.0
-      zod: 4.4.3
+      zod: 4.6.7
 
   opentype.js@2.0.0: {}
 
@@ -23758,12 +23757,10 @@ snapshots:
     dependencies:
       zod: 3.25.76
 
-  zod-to-json-schema@3.25.2(zod@4.4.3):
+  zod-to-json-schema@3.25.2(zod@4.6.7):
     dependencies:
-      zod: 4.4.3
+      zod: 4.6.7
 
   zod@3.25.76: {}
-
-  zod@4.4.3: {}
 
   zod@4.6.7: {}

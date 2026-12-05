@@ -131,6 +131,8 @@ allowBuilds:
   utf-8-validate@5.0.10: true
   windows-foreground-love@0.6.1: true
 overrides:
+  '@vscode/component-explorer@0.2.1-161>zod': 4.6.7
+  '@vscode/component-explorer-cli@0.2.1-163>zod': 4.6.7
   '@modelcontextprotocol/sdk@1': 1.32.2
   body-parser@2: 2.4.0
   follow-redirects@1: 1.16.2
