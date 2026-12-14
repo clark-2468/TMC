@@ -418,7 +418,7 @@ jobs:
     name: Windows (WSL distro)
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -429,7 +429,8 @@ jobs:
         uses: ./.github/actions/restore-wsl-installer
 
       - name: Prepare the WSL distribution
-        timeout-minutes: 20
+        # Leave time for the existing download retries and the WSL installation.
+        timeout-minutes: 35
         shell: pwsh
         run: .\test\smoke\wslDevContainer.ps1 -Operation Prepare -Destination "$env:GITHUB_WORKSPACE\.build\wsl-distro\vscode-wsl-smoke.vhdx"
         env:

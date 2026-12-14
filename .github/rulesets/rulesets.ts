@@ -97,6 +97,12 @@ function check(): boolean {
 	for (const { file, definition } of definitions()) {
 		const id = ids.get(definition.name);
 		if (id === undefined) {
+			// TMC does not require the upstream merge queue unless explicitly opted in.
+			// An existing queue is still checked for drift.
+			if (repository.toLowerCase() === 'clark-2468/tmc' && definition.name === 'main merge queue' && process.env.TMC_REQUIRE_MAIN_MERGE_QUEUE !== 'true') {
+				console.log(`::notice file=${file}::The upstream main merge queue is not configured for ${repository}; no queue rule was changed.`);
+				continue;
+			}
 			console.log(`::error file=${file}::${repository} has no ruleset named "${definition.name}". An admin needs to apply it (see .github/rulesets/README.md).`);
 			ok = false;
 			continue;

@@ -39,3 +39,4 @@ jobs:
         run: node .github/rulesets/rulesets.ts check
         env:
           GH_TOKEN: ${{ github.token }}
+          TMC_REQUIRE_MAIN_MERGE_QUEUE: ${{ vars.TMC_REQUIRE_MAIN_MERGE_QUEUE }}
