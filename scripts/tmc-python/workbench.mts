@@ -7,21 +7,16 @@ import { expect, type Page } from '@playwright/test';
 import { sites } from './server.mts';
 import { workerSource } from './worker.mts';
 
-export async function checkPython(page: Page, appOrigin: string, entry: string, open: (page: Page, name: string, contents: string) => Promise<void>, runtime: { assets: Map<string, Buffer>; available: boolean }) {
+export async function checkPython(page: Page, appOrigin: string, entry: string, open: (page: Page, name: string, contents: string) => Promise<void>, runtime: { assets: Map<string, Buffer>; available: boolean; runnerOrigin: string }) {
 	const assets = runtime.assets;
 	const host = await sites(assets, workerSource(), appOrigin);
 	try {
-		page.on('console', m => { if (['error', 'warning'].includes(m.type())) { console.log(m.text().slice(0,180)); } });
-		page.on('framenavigated', f => { if (f.url().startsWith(host.runtime)) { console.log('Runner loaded'); } });
-		page.on('worker', worker => { if (worker.url().startsWith('blob:null')) { console.log('Opaque worker started'); } });
-		await page.route(appOrigin + '/', async route => {
-			const response = await route.fetch();
-			const config = JSON.stringify({ appOrigin, runnerOrigin: host.runtime });
-			const body = (await response.text()).replace('...config,', '...config, tmcPython: ' + config + ',');
-			expect(body).toContain(config);
-			await route.fulfill({ response, body });
-		}, { times: 1 });
-		page.on('pageerror', error => console.error(error.message.slice(0, 200)));
+		runtime.runnerOrigin = host.runtime;
+		page.on('requestfailed', request => {
+			if (request.url().startsWith(host.runtime)) {
+				console.log('Runtime request failed', request.failure()?.errorText);
+			}
+		});
 		await page.goto(appOrigin);
 		await page.locator('.monaco-workbench').waitFor();
 		expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
@@ -65,6 +60,8 @@ export async function checkPython(page: Page, appOrigin: string, entry: string, 
 		console.log('Workbench responded during infinite loop');
 		await button('Open Draft in Python Editor').click();
 		await page.locator('.monaco-editor[data-uri^="untitled:"]:visible').first().waitFor();
+		console.log('Opened Python editor');
+		await state('Python ready');
 		await page.evaluate(async entry => {
 			const { commands } = await import(entry);
 			await commands.executeCommand('techMeCoding.browserPython.run');

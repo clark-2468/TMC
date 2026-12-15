@@ -6,7 +6,7 @@
 declare const trustedTypes: { createPolicy(name: string, rules: object): unknown };
 
 async function probe(app: string, runtime: string) {
-	async function denied(action: () => Promise<unknown>) {
+	async function denied(action: () => unknown) {
 		try {
 			await action();
 			return false;
@@ -30,7 +30,7 @@ async function probe(app: string, runtime: string) {
 			socket.onopen = () => { socket.close(); resolve(); };
 			socket.onerror = reject;
 		})),
-		indexedDB: await denied(() => indexedDB.databases()),
+		indexedDB: await denied(() => indexedDB.open('tmc-isolation-probe')),
 		cache: await denied(() => caches.keys()),
 		files: await denied(() => navigator.storage.getDirectory()),
 		dom: !('document' in self || 'localStorage' in self || 'cookieStore' in self),
@@ -151,7 +151,7 @@ sys.argv = [__file__]`);
 						throw new Error('Missing sandbox restriction');
 					};
 					await denied(() => fetch('data:text/plain,tmc'));
-					await denied(() => indexedDB.databases());
+					await denied(() => indexedDB.open('tmc-isolation-probe'));
 					await denied(() => trustedTypes.createPolicy('bootstrap', {}));
 					await denied(() => new Worker('data:text/javascript,'));
 				}

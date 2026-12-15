@@ -107,8 +107,21 @@ async function checkLessons(page: Page) {
 
 await access(join(location, entry));
 const app = await createApp({ build: { type: sources ? 'sources' : 'static', location }, esm: true, coi: python });
-const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(), available: false } : undefined;
+const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(), available: false, runnerOrigin: '' } : undefined;
 if (runtime) {
+	// Configure the real loopback response so Chromium can classify both sites correctly.
+	app.middleware.unshift(async (context: { path: string; body: string }, next: () => Promise<void>) => {
+		await next();
+		if (context.path === '/' && runtime.runnerOrigin) {
+			const address = server.address();
+			if (!address || typeof address === 'string') {
+				throw new Error('Expected local test server');
+			}
+			const config = JSON.stringify({ appOrigin: 'http://127.0.0.1:' + address.port, runnerOrigin: runtime.runnerOrigin });
+			context.body = context.body.replace('...config,', '...config, tmcPython: ' + config + ',');
+			expect(context.body).toContain(config);
+		}
+	});
 	app.use(async (context: { path: string; status: number; type: string; body: Buffer }) => {
 		const name = context.path.slice('/tmc-python/314.0.8/'.length);
 		const file = runtime.assets.get(name);

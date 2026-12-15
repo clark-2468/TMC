@@ -36,7 +36,8 @@ try {
 	const browser = await chromium.launch({ executablePath: process.env.TMC_CHROMIUM });
 	try {
 		const page = await browser.newPage();
-		page.on('pageerror', error => console.error(error.message));
+		const errors: string[] = [];
+		page.on('pageerror', error => errors.push(error.message));
 		await page.goto(server.origin);
 		assert.equal(await page.evaluate(() => crossOriginIsolated), true);
 		const before = { ...manifest, 'pyodide.mjs': 'bad digest' };
@@ -81,6 +82,7 @@ try {
 		assert.equal((await run('spin', false, 300)).status, 'timeout');
 		assert.equal((await run('basics')).stdout, first.stdout);
 		assert.deepEqual(server.blocked, []);
+		assert.deepEqual(errors, []);
 	} finally {
 		await browser.close();
 	}
