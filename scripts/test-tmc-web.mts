@@ -1,0 +1,139 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { once } from 'node:events';
+import { access, readFile, readdir } from 'node:fs/promises';
+import type { Server } from 'node:http';
+import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
+import type { Lesson } from '../src/vs/workbench/contrib/techMeCoding/browser/lesson.js';
+import { chromium, expect, type Page } from '@playwright/test';
+
+// The test-web CLI selects sources or a download. Use its local static build adapter.
+const { runServer } = createRequire(import.meta.url)('@vscode/test-web/out/server/main.js');
+
+const lessons = resolve(import.meta.dirname, '../docs/techmecoding');
+const sources = process.argv.includes('--sources');
+const serve = process.argv.includes('--serve');
+if (sources && serve) {
+	throw new Error('Manual serving is restricted to the packaged workbench');
+}
+const location = resolve(import.meta.dirname, sources ? '..' : '../../vscode-web');
+const entry = 'out/vs/workbench/workbench.web.main.internal.js';
+
+/** Exercise the real import command with a browser file handle in a disposable profile. */
+async function importInstructions(page: Page, name: string, contents: string) {
+	await page.evaluate(async ({ name, contents, entry }) => {
+		const root = await navigator.storage.getDirectory();
+		const file = await root.getFileHandle(name, { create: true });
+		const stream = await file.createWritable();
+		await stream.write(contents);
+		await stream.close();
+		const picker = window as typeof window & { showOpenFilePicker?: () => Promise<FileSystemFileHandle[]> };
+		const original = picker.showOpenFilePicker;
+		if (!original) {
+			throw new Error('This test needs Chromium with File System Access');
+		}
+		picker.showOpenFilePicker = async () => [file];
+		try {
+			const { commands } = await import(entry);
+			await commands.executeCommand('techMeCoding.importInstructions');
+		} finally {
+			picker.showOpenFilePicker = original;
+		}
+	}, { name, contents, entry: (sources ? '/static/sources/' : '/static/build/') + entry });
+}
+
+/** Check the published lesson corpus against the rendered workbench. */
+async function checkLessons(page: Page) {
+	const editor = page.locator('.tmc-lesson:visible');
+	const button = (name: string) => editor.getByRole('button', { name, exact: true });
+	const files = (await readdir(lessons)).filter(name => name.endsWith('.tmc.json')).sort();
+	expect(files).toContain('variables-and-loop.tmc.json');
+	for (const file of files) {
+		const contents = await readFile(join(lessons, file), 'utf8');
+		const lesson: Lesson = JSON.parse(contents);
+		await importInstructions(page, file, contents);
+		await expect(editor.locator('h1')).toHaveText(lesson.title);
+		for (const [index, step] of lesson.steps.entries()) {
+			if (index > 0) {
+				await button('Next step').click();
+			}
+			await expect(editor.getByRole('heading', { level: 2, name: step.title, exact: true })).toBeVisible();
+			if (step.exercise) {
+				const answer = editor.locator('.tmc-exercise textarea');
+				if (step.exercise.hint) {
+					await answer.fill('incorrect: ' + step.exercise.expectedAnswer);
+					await button('Check answer').click();
+					await expect(editor.locator('.tmc-exercise [role=status]')).toContainText('Try again.');
+					await editor.locator('.tmc-exercise summary').click();
+					await expect(editor.getByText(step.exercise.hint, { exact: true })).toBeVisible();
+				}
+				await answer.fill(step.exercise.expectedAnswer);
+				await button('Check answer').click();
+				await expect(editor.locator('.tmc-exercise [role=status]')).toHaveText('Correct.');
+			}
+			if (step.animation) {
+				await expect(editor.getByText('Example execution trace', { exact: true })).toBeVisible();
+				for (const [frameIndex, frame] of step.animation.frames.entries()) {
+					if (frameIndex > 0) {
+						await button('Next frame').click();
+					}
+					await expect(editor.locator('.tmc-trace-lines li').nth(frame.line - 1)).toHaveAttribute('aria-current', 'step');
+					await expect(editor.getByText(frame.caption, { exact: true })).toBeVisible();
+				}
+				await button('Previous frame').click();
+				await expect(editor.getByText(step.animation.frames[step.animation.frames.length - 2].caption, { exact: true })).toBeVisible();
+			}
+		}
+		if (file === 'variables-and-loop.tmc.json') {
+			await editor.locator('.tmc-code .view-lines').click();
+			await page.keyboard.press('ControlOrMeta+End');
+			await page.keyboard.insertText(' # retained');
+			await button('Previous step').click();
+			await button('Next step').click();
+			await expect(editor.locator('.tmc-code .view-lines')).toContainText('retained');
+			await expect(editor.locator('.tmc-trace-lines')).not.toContainText('retained');
+		}
+		console.log('Passed', file);
+	}
+	await importInstructions(page, 'invalid.json', '{"version":2}');
+	await expect(page.getByText(/Invalid TMC lesson at version/).first()).toBeVisible();
+	console.log('Rejected unsupported lesson version');
+}
+
+await access(join(location, entry));
+const server: Server = await runServer('127.0.0.1', 0, { build: { type: sources ? 'sources' : 'static', location }, esm: true });
+try {
+	if (!server.listening) {
+		await once(server, 'listening');
+	}
+	const address = server.address();
+	if (!address || typeof address === 'string') {
+		throw new Error('Expected a local TCP port');
+	}
+	const url = 'http://127.0.0.1:' + address.port;
+	if (serve) {
+		console.log('Open', url, 'and press Ctrl+C here to stop.');
+		await once(process, 'SIGINT');
+	} else {
+		const browser = await chromium.launch({ executablePath: process.env.TMC_CHROMIUM });
+		try {
+			console.log('Chromium', browser.version());
+			const page = await browser.newPage();
+			page.setDefaultTimeout(sources ? 180000 : 60000);
+			const errors: string[] = [];
+			page.on('pageerror', error => errors.push(error.message));
+			await page.goto(url);
+			await page.locator('.monaco-workbench').waitFor();
+			await checkLessons(page);
+			expect(errors).toEqual([]);
+		} finally {
+			await browser.close();
+		}
+	}
+} finally {
+	server.close();
+}

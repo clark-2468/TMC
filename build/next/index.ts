@@ -601,6 +601,12 @@ async function bundleToOutput(outDir: string, doMinify: boolean, doNls: boolean,
 		buildResults.push({ outPath, result });
 	}
 
+	if (target === 'web' && doMinify) {
+		// Release the workbench and sessions bundler's memory before processing both
+		// source maps. The later syntax checks start a fresh esbuild service.
+		await esbuild.stop();
+	}
+
 	// Finalize NLS: sort entries, assign indices, write metadata files
 	let indexMap = new Map<string, number>();
 	if (doNls) {
