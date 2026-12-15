@@ -1,0 +1,102 @@
+# Build and test the TMC web workbench
+
+[Migration plan](web-migration.md) · [Compatibility audit](web-compatibility.md)
+
+This is a contributor procedure for a Linux x64 checkout. Learners will not need the build tools. The target is the existing Code - OSS **web** workbench, independent of the Electron installers. The packaged application needs an embedder. Do not publish the test server, a source checkout or a directory listing.
+
+## Reproduce the baseline
+
+Use a fresh clone of `clark-2468/TMC` on `web-migration`, with Git, Node.js **24.22.1** from `.nvmrc` and **pnpm 12.16.0** from `package.json` on PATH. Follow the pins in the tested revision if they change. The commands below use Bash from the repository root. The build deletes and recreates **../vscode-web**. Use a dedicated parent directory with no pre-existing output of that name. Run one build at a time on small machines.
+
+```bash
+set -e
+git status --short --branch
+git rev-parse HEAD
+node --version
+pnpm --version
+test ! -e ../vscode-web
+export PNPM_CONFIG_FROZEN_LOCKFILE=true
+export ELECTRON_SKIP_BINARY_DOWNLOAD=1
+export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+pnpm --dir build install --frozen-lockfile
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm --dir remote --filter ./web install --frozen-lockfile --ignore-scripts
+pnpm run build-fast --client-only --force
+GOMAXPROCS=2 GOMEMLIMIT=3000MiB NODE_OPTIONS=--max-old-space-size=4608 pnpm run gulp vscode-web-min
+```
+
+This narrow install avoids Electron native builds and the root lifecycle that normally installs other workspaces. The build tools have their own install with lifecycle scripts. Keep the three lockfiles and supply-chain policies intact. Do not use this as a desktop setup. An existing desktop developer should use an independent checkout for this recipe. Avoid sharing node_modules across worktrees.
+
+`build-fast` transpiles client sources and tests to `out/`. It does not type-check the whole client. [The packaging task](../../build/gulpfile.vscode.web.ts) compiles web extensions, bundles production assets and stages `remote/web` dependencies. The web target exports `create` from [workbench.web.main.internal](../../src/vs/workbench/workbench.web.main.internal.ts). The distinct server-web target uses a server-rendered template. Neither `pnpm run web` nor opening a JS file supplies a standalone site.
+
+## Test and inspect
+
+```bash
+pnpm exec playwright install --only-shell chromium
+pnpm run test-browser-no-install --browser chromium --run src/vs/workbench/contrib/techMeCoding/test/browser/lesson.test.ts
+pnpm run oxlint scripts/test-tmc-web.mts build/next/index.ts
+pnpm --dir build run typecheck
+node --test --test-concurrency=1 build/next/test/{nls-sourcemap,private-to-property,source-map-url}.test.ts
+pnpm exec tsc --noEmit --skipLibCheck --strict --target es2023 --module nodenext --types node scripts/test-tmc-web.mts
+node scripts/test-tmc-web.mts --sources
+node scripts/test-tmc-web.mts
+```
+
+For a quick check after client transpilation, use `--sources` without packaging. This uses the test harness's local source server, which may serve files from the checkout. Use only a clean checkout without credentials. The packaged run is the stronger check because it includes compiled web extensions and the final CSS. Both modes can use a local Chromium binary by setting `TMC_CHROMIUM` to its absolute path. The browser unit runner separately expects the matching Playwright installation.
+
+The [packaged test](../../scripts/test-tmc-web.mts) binds an ephemeral loopback port, uses the pinned `@vscode/test-web` static adapter and launches a disposable Chromium profile. The adapter is internal to that package. Recheck it on upgrades. The test substitutes the file picker with real origin-private file handles containing only repository examples. It invokes the registered command, checks each step, retry feedback, hints, each answer and each frame's line and caption, steps back, edits a draft, checks navigation and rejects a bad version. It does not automate the native picker or authorise any Python execution.
+
+For manual inspection run `node scripts/test-tmc-web.mts --serve`, open the URL on the **Open** line (the harness initially prints port zero before assignment) and stop the process with Ctrl+C. Use a disposable browser profile with public examples only. The harness marks its temporary workspace trusted and uses a new port on restart. Never use it to establish security, offline or reload guarantees.
+
+1. Choose **File → Import Instructions…** or use the Command Palette. Select [variables-and-loop.tmc.json](variables-and-loop.tmc.json). In browsers without native handles, record whether you receive a warning or a text editor.
+2. Try 4, open the hint, then try 3. Edit the first draft, change steps and go back. Confirm the edit remains and the original example stays unchanged. Use Play, Pause, Previous, Next, Replay and the slider with the keyboard.
+3. Import a copy with `version` set to 2. Check that the message identifies the version. Open Markdown and text separately. Check focus, zoom and narrow widths. Save any work outside the lesson before closing. Do not assume reload recovery.
+4. Check that the desktop run, trace, pip and environment actions are unavailable. Do not send AI requests as part of this smoke test.
+
+## Phase 1 evidence
+
+The GitHub base was `05d7e24c9b3d1e3d02442d3b27a20abf88666b90`. Tests used Linux x64 with two CPUs, 8 GiB, Node 24.22.1 and pnpm 12.16.0. The pre-populated checkout had an older root dependency graph. The frozen installs refreshed it and populated remote/web. No lockfiles changed. A clean-room reinstall and byte-for-byte reproducibility were not measured.
+
+- The forced client build passed. All eight lesson and recorded-data unit tests passed twice. An HTTP observer identified the unit runner's 404 as `/favicon.ico`.
+- The Playwright download endpoint returned HTTP 403, including on retry. The installed Chromium 156.0.8078.79 ran instead. The unit runner used a temporary link to that binary at its expected headless-shell path under a separate PLAYWRIGHT_BROWSERS_PATH. The workbench tests accept `TMC_CHROMIUM=/usr/bin/chromium` directly. This is Linux Chromium evidence only.
+- The source test passed all five lessons, 13 steps, six exercises with hints and 35 example frames, including draft retention across steps and rejection of version 2. The source harness reported a missing test-resolver extension and a missing bundled CSS file in client-only output. This run is not a complete asset check.
+- Initial lint rejected a new JavaScript file. The test is now TypeScript. The first type check identified an incorrect assumption that a file picker is always present. The test now checks the capability. Targeted lint and type checks passed for the test and build tooling. All 66 selected localisation, private-field and source-map URL tests passed.
+- The first minified build lost the esbuild process to memory pressure during post-processing. The remaining failed build was stopped. The [web bundler](../../build/next/index.ts) now releases the service after all minified web entry points finish. Its later syntax checks start a fresh process. The retry used the resource settings above and passed. Source maps, post-processing and security checks remain enabled.
+- The minified build produced 13 bundles and passed the syntax checks on all six post-processed files. It ran from the base plus the web build change and test subsequently committed as `d4032bc6393`. The embedded revision is the base. The packaged Chromium test repeated the five-lesson checks successfully. The manual loopback server returned HTTP 200 for the host page and stopped cleanly.
+- Package inventory before archiving was 2,323 files, 79 extension manifests and 240,162,495 bytes. There was no root index.html or root licence file. A local ZIP with separate notices was about 86 MiB and passed an archive integrity test. Include full licence and attribution review before redistribution. No public artefact or deployment was created.
+- The [standalone Python trials](web-compatibility.md#scientific-package-validation) used separate fixtures outside the checkout. No account, API key, external AI request or real dataset was needed.
+
+### Local archive rehearsal
+
+From the repository root after a successful package test, use the following commands in a fresh parent directory with the checkout named `TMC`. The result is a private build input for the test host. Extract alongside the matching checkout and use the manual server above. Keep this archive out of Git.
+
+```bash
+cd ..
+test ! -e TMC-web-phase1.zip
+zip -q -1 -r TMC-web-phase1.zip vscode-web TMC/LICENSE.txt TMC/ThirdPartyNotices.txt TMC/docs/techmecoding/web-build.md
+unzip -tq TMC-web-phase1.zip
+sha256sum TMC-web-phase1.zip
+```
+
+## Hosting and deployment assessment
+
+Prefer a static application and a separately isolated runtime if the security experiment succeeds. The initial footprint is versioned static assets, HTTPS and two isolated security contexts, with no accounts, persistent server, database or Python compute service. Budget for storage, requests and egress. For example, 1,000 uncached starts transferring 30 MiB each would use about 29 GiB before extra wheels. Measure compressed cold and warm transfers independently of installed package size. Free allowances, licence terms, regional limits and asset ceilings need checking against the final manifest before choosing a plan.
+
+| Candidate | Assessment | Gate |
+| --- | --- | --- |
+| [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) | Low maintenance for static documentation. Project paths need base-URL handling. Custom response-header control is limited. | Poor fit for isolated synchronous input. Verify site and bandwidth ceilings. Do not rely on a service-worker header workaround. |
+| [Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/) | First candidate for a private rehearsal with [headers](https://developers.cloudflare.com/pages/configuration/headers/), HTTPS and immutable asset caching. | Check the published 25 MiB per-asset threshold, total file count and actual response headers. Any oversized workbench bundle requires an approved alternative or a different build. |
+| [Vercel](https://vercel.com/docs/limits) | Supports configurable headers and static output. Keep optional API work separate. | Verify plan eligibility, build time, upload size, file count and transfer allowance. Avoid a dependency on serverless functions for local execution. |
+| Static object storage plus CDN | Greater control over headers and large files. Can serve immutable runtime versions separately. | Metered storage, operations and bandwidth can introduce cost. Obtain approval before provisioning. |
+
+The largest files measured 25,159,994 bytes (Sessions) and 25,096,399 bytes (workbench). Both fit below 25 MiB (26,214,400 bytes) with little headroom. Check maximum file size in CI on every candidate, including future Wasm and wheel assets. File sizes can change with each revision.
+
+A release host must provide its own minimal reviewed bootstrap, correct base paths, localised messages, CSS, icons, worker and extension URLs, and original licence notices. Use HTTPS, explicit JS and Wasm types, narrow CORS, CSP and cross-origin policy tests. Verify both custom and subpath URLs. Cache hashed assets immutably, revalidate the shell, retain one known-good manifest for rollback and avoid mixing runtime, stdlib and wheel versions. Do not cache prompts or project data in a service worker. Audit network requests, offline behaviour and rollback against a real browser profile.
+
+## Continuous verification proposal
+
+Existing [PR checks](../../.github/workflows/pr.yml) and [CodeQL](../../.github/workflows/codeql.yml) target main and release branches on ordinary PRs. They do not automatically protect web-migration PRs. [Dependabot](../../.github/dependabot.yml) configures selected updates including a narrow npm allowlist. It does not constitute an audit of the web package. The main baseline's push CodeQL run reported success. This says nothing about open alerts or coverage of embedded Python.
+
+In Phase 6, extend coverage without duplicating push and PR builds. Run a read-only, path-aware web job on relevant PRs to web-migration and manual dispatch, cancelling superseded PR runs. Preserve existing desktop checks. Pin actions, reuse the repository's pnpm setup and cache by platform, toolchain and all three lockfiles. Keep signing keys, AI credentials and deployment permissions out of build jobs.
+
+Run frozen installs, targeted checks, client compilation, browser unit tests, package once and run integration tests against that package. Add the isolated runtime, filesystem, lesson, trace, consent and failure scenarios in the [matrix](web-compatibility.md). Use Chromium on relevant changes, add Firefox and WebKit coverage and schedule branded browser and device tests. Analyse web changes with CodeQL, check lockfiles, wheel hashes, licences and the final artefact. Upload checksummed archives, a size manifest, notices and test reports with short retention. Verify extraction and smoke-test the exact candidate before a separate approval-controlled deployment. No deployment trigger has been added.

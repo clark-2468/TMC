@@ -5,9 +5,9 @@ This document defines the product vision, development requirements and roadmap.
 - **Project name** — TechMeCoding (TMC)
 - **GitHub repository** — `clark-2468/TMC`
 - **Foundation** — Microsoft Code - OSS
-- **Primary platform** — Windows desktop application
+- **Primary development target** — modern web browsers, with the Windows-first desktop product retained
 - **Primary programming language taught** — Python
-- **Development branch** — `main`
+- **Web integration branch** — `web-migration`. Preserve `main` and the existing desktop releases.
 
 ---
 
@@ -33,11 +33,17 @@ The educational experience should be detailed, intuitive, visual and interactive
 
 ## 2. Core Product Requirements
 
+### Web-first direction
+
+Learners should be able to edit, run, debug and trace ordinary Python projects in a browser without installing TMC, Python or Node.js. Keep projects, data processing and learning state local by default. No account, AI service or cloud storage should be required for core learning. Preserve accessible lesson navigation, exercises, example playback and the distinction between examples and recordings.
+
+Support a persistent Explorer workspace, multi-file imports, datasets and binary files, automatic recovery, project backup and restoration, scientific packages and figures. Validate each capability in real browsers. Keep explicit consent and code-sharing controls for optional tutoring. Never place shared credentials in a client. See the [web migration plan](techmecoding/web-migration.md) for constraints, approval gates and security requirements and the [compatibility matrix](techmecoding/web-compatibility.md) for current coverage.
+
 ### 2.1 Desktop Application
 
 TMC should be a fully functional desktop application based on Code - OSS.
 
-The primary target is Windows, with the architecture ideally remaining compatible with other desktop platforms.
+The original desktop target is Windows, with the architecture ideally remaining compatible with other desktop platforms.
 
 The application should retain the advantages of a real IDE:
 
@@ -61,9 +67,9 @@ The final application must support both guided tutorials and real Python project
 
 ### 2.2 Browser Development and Testing
 
-Although the intended product is a desktop application, browser-compatible features should also be testable using Code - OSS's existing web workbench.
+Build the browser application on Code - OSS's existing web workbench. Reuse shared contributions and keep desktop-only services behind platform boundaries.
 
-Browser testing should be used for:
+Browser tests must cover execution, storage, recovery, privacy and data processing as they become available, alongside the existing scenarios below.
 
 - Lesson interfaces.
 - Instruction rendering.
@@ -526,7 +532,7 @@ API access should be optional for offline-compatible educational functionality.
 
 ## 12. Development Workflow
 
-Work on the TMC development branch. Verify the actual repository and branch state before making changes.
+Base web feature branches on `web-migration` and target their pull requests there. Verify the actual repository and branch state before making changes. Obtain explicit approval before merging into `main`, deploying publicly, provisioning paid services or introducing major architectural changes.
 
 ### 12.1 Git Safety
 
@@ -620,6 +626,10 @@ Do not report successful implementation based solely on code generation without 
 ---
 
 ## 14. Development Priorities
+
+Follow the [seven-phase web roadmap](techmecoding/web-migration.md#delivery-plan) for current development. Start with the web baseline, then validate the runtime, storage and data processing, tracing and Learning Mode, optional AI and security, deployment preparation and release readiness. Maintain desktop workflows throughout. The original six phases below preserve the educational and desktop requirements and use independent numbering.
+
+### Original development roadmap
 
 Development should be incremental.
 

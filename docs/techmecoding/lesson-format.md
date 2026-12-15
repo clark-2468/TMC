@@ -35,6 +35,10 @@ Show the code beside the state it produces. Start paused. Give the learner **Pre
 
 Version 1 stores illustrative frames supplied by the lesson author. Learning Mode plays these frames beside the original example and highlights the corresponding line. Use the desktop trace command below to inspect the execution of a saved file.
 
+## Browser support
+
+The [web workbench](web-build.md) can present version 1 lessons and author-supplied examples. The file dialogue depends on browser support. Opening raw JSON in a text editor does not start Learning Mode. Lesson drafts last for the lifetime of the tab. Save a separate copy before closing or refreshing. The [compatibility matrix](web-compatibility.md) identifies steps requiring desktop tools. Browser Python execution and a browser AI provider are still under investigation.
+
 ## Run a Python draft on desktop
 
 1. In Learning Mode, choose **Open Draft in Python Editor**.
@@ -49,7 +53,7 @@ For a live terminal trace, choose **TechMeCoding: Trace Saved Python File**. It 
 
 ## Ask the AI tutor
 
-Configure an OpenAI model in **Manage Language Models**, then choose **Ask Tutor** on any lesson step. Enter a question and review the request before sending it. The tutor receives the question, the step title and its instructions. Sharing your current Python draft is optional. Imported lessons and exercises remain available offline.
+Configure an OpenAI model in **Manage Language Models**, then choose **Ask Tutor** on any lesson step. Enter a question and review the request before sending it. The tutor receives the question, the step title and its instructions. Sharing your current Python draft is optional. Imported lessons and exercises do not require an AI service. Browser offline use has not been verified.
 
 To create a lesson in the app, run **TechMeCoding: Generate Python Lesson** from the Command Palette. Enter a topic and confirm that you want to send it to OpenAI. TMC checks the returned lesson against the version 1 format and opens it as JSON for review. Save it as a `.tmc.json` file and import it when you are ready.
 
