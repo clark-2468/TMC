@@ -1,0 +1,55 @@
+# Phase 2 browser Python security assessment
+
+[Migration decisions](web-migration.md) · [Test entry point](../../scripts/tmc-python/test.mts) · [Dependency review](web-dependencies.md)
+
+**Decision pending.** The experiment establishes feasibility for fixed, synthetic programmes in Linux Chromium 156.0.8078.79. The application still cannot run Python. There is no deployed origin, user content, server execution, account or shared secret. Recheck containment before widening the audience, adding packages or connecting persistence.
+
+## Trust boundaries
+
+Assume imported Python is hostile, including a programme that reaches arbitrary JavaScript inside its worker. The browser, the workbench, the versioned bootstrap and the exact verified distribution are trusted. Assets to protect include the user's session, workbench APIs, other projects, private files, prompts and availability. The worker may forge any result or suppress errors. Never treat its output as a grade, command, path, HTML or evidence of authorship.
+
+1. The test host binds two ephemeral loopback ports. The app uses 127.0.0.1 and the execution page uses localhost. Require independent HTTPS sites in production. Reserve the latter solely for the reviewed static bootstrap with no authentication, cookies, logging of user content, service workers, redirects or uploads. An opaque child reports origin `null`, so checking the window and a fixed frame URL alone cannot authenticate a redirected document. The execution host and its configuration are part of the trusted base.
+2. Both documents send COOP `same-origin`, COEP `require-corp`, nosniff and no-referrer. The runner adds CORP `cross-origin` and restricts frame ancestors to the app. The app restricts frame sources to the runner and fetches same-origin pinned assets with credentials omitted and redirects rejected. Only a hashed script can start the test page. Never copy the test app CSP wholesale onto Code - OSS. Review its extension hosts, webviews, assets, sign-in and pop-ups separately.
+3. Use a fresh iframe with `sandbox="allow-scripts"` and delegated cross-origin isolation. No same-origin privilege, navigation permission or pop-ups. A classic worker loaded from a local Blob inherits the runner CSP. Only a hashed bootstrap, blob scripts and Wasm compilation are permitted. Default, network, form and base URL access are denied. No network origin is authorised for modules. `worker-src blob:` alone allowed a nested worker. Require Trusted Types for script sinks and allow only the bootstrap policy name. The frame accepts the exact URL it created. The worker reserves that name with no URL factory before loading Pyodide. Rejection of both another policy and a child worker was observed. Fail closed on unsupported engines.
+4. The frame checks the parent window and origin. The parent checks the child window, opaque origin and handshake. Only that opaque target needs `*` delivery. A transferred MessagePort carries the run. The trusted frame owns termination. The app validates version, fresh ID, sequence, exact fields, type, state, ports and UTF-8 budgets. Its watchdog is outside the worker. Close the port and discard the entire frame after each run. The harness selects only its compiled fixtures. Its trusted start packet is internal to the harness. A product service needs a bounded start schema and capability checks on both sides.
+5. Verify the npm archive SHA-512 before parsing in memory and each file SHA-256 in Node and the browser. The local cache option verifies the same files. Bootstrap reads for Wasm and stdlib return verified in-memory responses. Native fetch is restored before testing. No CDN, arbitrary wheel downloads or general network proxy. Empty `jsglobals` reduces accidental access. Python introspection and exposed callables may still reach JavaScript, so the browser policies have to withstand native worker calls.
+6. The fixture adapts `sys.stdin.readline` using Pyodide's `run_sync` and a Promise with a bounded synthetic reply. This exercises WebAssembly JavaScript Promise Integration (JSPI) without sharing memory between sites. Never block the workbench or rerun a programme to supply input. Without required isolation, Trusted Types or JSPI, keep execution unavailable pending a reviewed fallback.
+
+## Observations
+
+Run `node scripts/tmc-python/test.mts` after the [frozen root install](web-build.md) and Playwright Chromium setup. Set `TMC_CHROMIUM` for an installed Chromium or `TMC_PYODIDE` for a directory of the exact five assets. Node behind an environment proxy may require `--use-env-proxy`. The harness exits on failed assertions. Its columns are fixture, outcome, milliseconds to ready, total milliseconds, milliseconds to termination acknowledgement and parent timer ticks during execution.
+
+| Check | Result |
+| --- | --- |
+| Arithmetic, conditions, iteration, functions, class and script identity | Returned 24, separate warning, `__main__ lesson.py` and fresh state on repeated starts and after a timeout. |
+| Unicode, input cancellation and errors | Prompt then `café 🐍 ✓` in order. Stopped while awaiting a reply. The exception contained lesson.py, divide and ZeroDivisionError. |
+| Authority | App and worker cross-origin isolated. Worker origin null. SharedArrayBuffer available. No worker DOM, localStorage or cookieStore. IndexedDB enumeration, Cache Storage and OPFS denied. No fixture path for another project. No handles sent. |
+| Egress | Native app and runner requests, a modified asset URL, redirect endpoint, script import, dynamic module import and WebSocket denied. Neither local server saw a probe or upgrade. No external endpoints were probed. |
+| Integrity and messages | Rejected an altered expected digest and malformed live worker reply. Direct receiver tests rejected wrong version, stale ID, extra fields, missing keys, invalid type, sequence gaps, replay, oversized multibyte chunks, aggregate overflow and output after completion. |
+| Exhaustion | A request above the platform's representable size was rejected. A multibyte output flood hit the 65,536-byte budget. Enforce at most 1,024 messages of up to 4,096 bytes each. The worker also stops sending at its own lower message threshold. |
+| Infinite loops | Stop scheduled after 150 ms and watchdog after 300 ms. Parent timer advanced 17 and 31 times respectively. Both frame acknowledgements arrived 2 ms after the request. This measures a call to terminate, not OS memory reclamation. Fresh Python then passed. |
+| Startup | One fresh profile, first ready 5,981 ms and next ready 4,946 ms including local fetch, verification, iframe and interpreter. Four files came from cache on the second run. Wasm transferred again. CPU contention during compilation produced starts over 20 seconds. No real network or device percentile claim. |
+
+The initial inline hash failed until the HTML declared UTF-8. A module worker failed to start in the opaque document. A classic worker loaded the verified modules successfully. An early negative integrity test rejected before other downloads settled and the following fetch failed. Waiting for all digest checks fixed the sequence. The Trusted Types change addressed the observed nested-worker failure. Recheck these behaviours on browser upgrades.
+
+## Residual risk and proposal for approval
+
+A deliberate oversized allocation test does not establish a heap cap. Browser structured cloning can consume memory before a receiver validates data. Message floods, native code, additional browser channels, side channels, console diagnostics and renderer crashes need further testing. No real cookies, credentials, project storage, network services or learner work were used. No Firefox, WebKit, mobile, production HTTPS, full workbench header or credential-flow guarantee follows from these tests. A responsive test page is only preliminary evidence for the workbench.
+
+Propose a separately hosted credential-free execution site with the opaque sandbox above, strict capability gating and no weaker same-origin fallback. On approval, add a web-only injected service to the TMC contribution with cancellable preparation, status, run, stop and reset. Prepare on opening Python tools. Execute only on a learner action against an immutable draft or supported text snapshot. Pass a safe display filename, never a file handle, URI, workspace or account. Keep one run per frame. Render bounded text, provide explicit input and retry, report failures, invalidate stale responses and recreate on termination. Leave desktop actions intact. Add filesystem, package and trace capabilities only under separate phase reviews.
+
+## Assets and distribution
+
+Pyodide 314.0.8 embeds CPython 3.14.2. See [pinned digests](../../scripts/tmc-python/assets.mts). The five payloads total 13,530,536 bytes uncompressed or 6,343,086 bytes with separate local gzip level 6 compression. The local test served uncompressed bytes.
+
+| File | Bytes |
+| --- | ---: |
+| pyodide.mjs | 17,758 |
+| pyodide.asm.mjs | 1,250,259 |
+| pyodide.asm.wasm | 9,597,892 |
+| pyodide-lock.json | 119,077 |
+| python_stdlib.zip | 2,545,550 |
+
+The unchanged Phase 1 package remeasured 2,323 files and 240,162,495 bytes. Sessions and workbench were 25,159,994 and 25,096,399 bytes, leaving 1,054,406 and 1,118,001 bytes under 25 MiB. Adding only the five payloads would mean 2,328 files and 253,693,031 bytes before a host, notices and execution page. Keep them outside the entry bundles. Cloudflare Pages or Workers Static Assets remains provisional. Verify both HTTPS host configurations, cache behaviour, Wasm MIME, exact policy hashes, origin allowlists, redirect and error responses before choosing hosting.
+
+No runtime binary is committed. Before redistribution provide [Pyodide MPL 2.0 source and licence](https://github.com/pyodide/pyodide/tree/314.0.8), the [CPython licence and notices](https://github.com/python/cpython/blob/v3.14.2/LICENSE), a reviewed inventory of linked libraries, standard library and toolchain obligations, plus the existing application and extension notices. The npm metadata alone does not clear redistribution. No additional wheels were loaded.

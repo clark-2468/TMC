@@ -5,10 +5,12 @@ on:
   push:
     branches:
       - main
+      - web-migration
       - 'release/**/*'
   pull_request:
     branches:
       - main
+      - web-migration
       - 'release/**/*'
   merge_group:
     types: [checks_requested]
@@ -33,17 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - language: javascript-typescript
-            build-mode: none
-          - language: rust
-            build-mode: none
-          - language: csharp
-            build-mode: none
-          - language: python
-            build-mode: none
-          - language: actions
-            build-mode: none
+        # Keep full coverage for existing triggers. Only the new browser branch gets the narrower matrix.
+        language: ${{ fromJSON(((github.base_ref == 'web-migration' || github.ref == 'refs/heads/web-migration') && github.event_name != 'workflow_dispatch') && '["javascript-typescript","actions","python"]' || '["javascript-typescript","rust","csharp","python","actions"]') }}
 
     steps:
       - name: Checkout repository
@@ -55,7 +48,7 @@ jobs:
         uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
+          build-mode: none
           dependency-caching: true
 
       - name: Perform CodeQL Analysis
