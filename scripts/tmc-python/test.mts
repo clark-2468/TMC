@@ -8,16 +8,16 @@ import { chromium } from '@playwright/test';
 import { loadAssets, manifest } from './assets.mts';
 import type { exercise } from './client.mts';
 import { fixtures } from './fixtures.mts';
-import { receiver } from './protocol.mts';
+import { createPythonReceiver } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
 import { sites } from './server.mts';
 import { workerSource } from './worker.mts';
 
 function checkProtocol() {
 	const ready = { version: 1, run: 'one', sequence: 0, type: 'ready', text: '' };
 	for (const invalid of [null, [], {}, { ...ready, version: 2 }, { ...ready, sequence: 1 }, { ...ready, run: 'other' }, { ...ready, extra: 1 }, { ...ready, type: 'fetch' }, { ...ready, text: 1 }]) {
-		assert.throws(() => receiver('one')(invalid));
+		assert.throws(() => createPythonReceiver('one')(invalid));
 	}
-	const receive = receiver('one');
+	const receive = createPythonReceiver('one');
 	receive(ready);
 	assert.throws(() => receive(ready));
 	const stdout = { ...ready, type: 'stdout', sequence: 1 };

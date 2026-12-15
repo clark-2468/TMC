@@ -100,3 +100,26 @@ Existing [PR checks](../../.github/workflows/pr.yml) and [CodeQL](../../.github/
 In Phase 6, extend coverage without duplicating push and PR builds. Run a read-only, path-aware web job on relevant PRs to web-migration and manual dispatch, cancelling superseded PR runs. Preserve existing desktop checks. Pin actions, reuse the repository's pnpm setup and cache by platform, toolchain and all three lockfiles. Keep signing keys, AI credentials and deployment permissions out of build jobs.
 
 Run frozen installs, targeted checks, client compilation, browser unit tests, package once and run integration tests against that package. Add the isolated runtime, filesystem, lesson, trace, consent and failure scenarios in the [matrix](web-compatibility.md). Use Chromium on relevant changes, add Firefox and WebKit coverage and schedule branded browser and device tests. Analyse web changes with CodeQL, check lockfiles, wheel hashes, licences and the final artefact. Upload checksummed archives, a size manifest, notices and test reports with short retention. Verify extraction and smoke-test the exact candidate before a separate approval-controlled deployment. No deployment trigger has been added.
+
+## Phase 2 opt-in verification
+
+Read the [threat model](web-python-security.md) before configuring a host. No desktop command, local Python or learner installation is needed. The following steps are for contributors with the frozen dependencies and Chromium above. Run the checks separately from the minifier and the full client type check on limited machines.
+
+```bash
+node scripts/tmc-python/test.mts
+node scripts/test-tmc-web.mts --sources --python
+node scripts/test-tmc-web.mts --python
+node scripts/test-tmc-web.mts
+node scripts/tmc-python/stage.mts https://app.example.invalid ../tmc-python-review
+```
+
+Use a new staging directory and replace the reserved example with the exact reviewed application origin for a local rehearsal. The staging command only writes files. Verify the resulting `runner/index.html` and `runner/_headers` together. Serve that directory alone on a separate, credential-free site. Never rewrite, minify or inject scripts into the hashed document. Serve `app/tmc-python/314.0.8/` at the matching absolute app path. Preserve the MIME types, COOP, COEP and CSP requirements in the assessment. The embedder must supply its own exact trusted values to the workbench construction API.
+
+```ts
+tmcPython: {
+    appOrigin: 'https://app.example.invalid',
+    runnerOrigin: 'https://runtime.example.test'
+}
+```
+
+Never derive these values from workspace settings, lesson data or query parameters. Do not deploy the test server. The automated integration harness opts in only on loopback, simulates a missing asset, exercises retry and checks for user-triggered execution. Omitting the option leaves the existing workbench available without browser Python. The security harness accepts fixed fixtures only. Only the gated integration test uses the separate application bootstrap with synthetic editor text.

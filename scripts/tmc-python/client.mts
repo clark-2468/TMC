@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { receiver } from './protocol.mts';
+import { createPythonReceiver } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
 
 export interface IResult {
 	status: string;
@@ -22,7 +22,7 @@ export async function exercise(options: {
 }): Promise<IResult> {
 	const start = performance.now();
 	const run = crypto.randomUUID();
-	const validate = receiver(run);
+	const validate = createPythonReceiver(run);
 	const frame = document.createElement('iframe');
 	frame.sandbox.add('allow-scripts');
 	frame.allow = 'cross-origin-isolated';

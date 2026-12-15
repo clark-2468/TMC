@@ -1,6 +1,6 @@
 # TechMeCoding web migration
 
-**Phase 1 · Foundation** | [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
+**Phase 2 · Gated browser Python** | [Security evidence](web-python-security.md) · [Dependency triage](web-dependencies.md) | [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
 
 The goal is to take a beginner from a prediction to a real, editable, multi-file Python project in a browser. Ordinary editing, execution, tracing and data analysis must work without local installation, an account, AI or uploading the project. Preserve desktop releases and real-tool instruction throughout. This document distinguishes the current baseline from proposals that need experiments and approval.
 
@@ -28,9 +28,9 @@ Keep feature PRs based on and targeted at `web-migration`. Before each task insp
 | Record | Status | Rationale and consequence |
 | --- | --- | --- |
 | 01 · Reuse Code - OSS and v1 | Directed | Keep the common contribution, editor models, Explorer, file service, accessible controls and parser. No new UI framework or schema fork. |
-| 02 · Browser execution | Proposed experiment | Prefer pinned Pyodide in a disposable worker for standard CPython and local data. Validate import size, input, trace semantics and containment before adopting it. Do not enable untrusted code on a shared app origin. |
+| 02 · Browser execution | Gated integration approved | Prefer pinned Pyodide in a disposable worker for standard CPython and local data. Validate import size, input, trace semantics and containment before adopting it. Do not enable untrusted code on a shared app origin. |
 | 03 · Project authority | Proposed | Use a dedicated IndexedDB project store with a versioned transactional manifest and an ephemeral runtime copy. Evaluate OPFS for large blobs only after measuring copy costs. Keep exports portable. |
-| 04 · Isolation and input | Approval required before product adoption | Test a separate credential-free execution site, sandboxed frame and worker. COOP/COEP affects embedding, sign-in and assets. Decide the isolation model and non-isolated input fallback together. |
+| 04 · Isolation and input | Approved for explicitly configured hosts only | Separate credential-free site, opaque frame, disposable classic worker, COOP/COEP, Trusted Types and JSPI. Disable on unsupported hosts. Embedding, sign-in, distribution and other engines still need validation. |
 | 05 · Distribution and AI | Deferred | Aim for static hosting. Keep AI optional. Confirm hosting, provider identity, data retention and funding separately. A public deployment, domain purchase, paid usage, server execution or merge to main needs explicit approval. |
 
 ## Proposed integration
@@ -80,4 +80,4 @@ Start with the existing single-file validator and renderer. Desktop recording li
 | 6 · Deployment preparation | Reviewed static host adapter, CI, inventory, checksums and rollback rehearsal | Serve the exact artefact locally with production headers. Test real browsers, accessibility and desktop regressions. No automatic deployment. |
 | 7 · Release review | Reconcile every open matrix row, retained desktop dependency, security finding and documented exception | Provide signed-off parity evidence and recovery instructions. Seek separate explicit approvals for main and public release. |
 
-**Next task** — open a short-lived branch from `web-migration` for an isolated Pyodide feasibility test. Use fixed harmless examples, no credentials and no learner data. Record the runtime version, bytes, startup, interruption latency, isolation results and input trade-offs. Stop before adopting a production origin topology or enabling arbitrary code.
+**Phase 2 review** — The [security assessment](web-python-security.md) records the synthetic experiment and approval. Test the gated host and deny paths on every target. Keep desktop execution, imports, trace capture, persistent projects and additional packages separate. Review the [Windows remediation](https://github.com/clark-2468/TMC/pull/21) independently. No merge or release is authorised.

@@ -148,6 +148,9 @@ export interface IWorkbench {
 
 export interface IWorkbenchConstructionOptions {
 
+	/** Trusted host opt-in. The runner must be a dedicated credential-free site. */
+	readonly tmcPython?: { readonly appOrigin: string; readonly runnerOrigin: string };
+
 	//#region Connection related configuration
 
 	/**

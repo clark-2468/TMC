@@ -9,20 +9,30 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { bootstrap } from './frame.mts';
 import { exercise } from './client.mts';
-import { receiver } from './protocol.mts';
+import { createPythonReceiver } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
 
-export async function sites(assets: Map<string, Buffer>, worker: string) {
+const headers = {
+	'Cross-Origin-Opener-Policy': 'same-origin',
+	'Cross-Origin-Embedder-Policy': 'require-corp',
+	'X-Content-Type-Options': 'nosniff',
+	'Referrer-Policy': 'no-referrer'
+};
+const page = (code: string) => '<!doctype html><body><script>' + code + '</script>';
+const hash = (code: string) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`;
+
+export function runnerDocument(origin: string, worker: string) {
+	const code = `(${bootstrap})(${JSON.stringify(origin)}, ${JSON.stringify(worker).replaceAll('<', '\\u003c')})`;
+	return { body: page(code), headers: {
+		...headers, 'Content-Type': 'text/html; charset=utf-8',
+		'Cross-Origin-Resource-Policy': 'cross-origin',
+		'Content-Security-Policy': `default-src 'none'; script-src ${hash(code)} 'wasm-unsafe-eval' blob:; worker-src blob:; require-trusted-types-for 'script'; trusted-types bootstrap; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${origin}`
+	} };
+}
+
+export async function sites(assets: Map<string, Buffer>, worker: string, parentOrigin?: string) {
 	const blocked: string[] = [];
 	const hits = new Map<string, number>();
-	const headers = {
-		'Cross-Origin-Opener-Policy': 'same-origin',
-		'Cross-Origin-Embedder-Policy': 'require-corp',
-		'X-Content-Type-Options': 'nosniff',
-		'Referrer-Policy': 'no-referrer'
-	};
-	const page = (code: string) => '<!doctype html><body><script>' + code + '</script>';
-	const hash = (code: string) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`;
-	const client = receiver.toString() + '\n' + exercise.toString();
+	const client = createPythonReceiver.toString() + '\n' + exercise.toString();
 	const app = createServer((request, response) => {
 		const path = request.url ?? '';
 		if (path === '/') {
@@ -53,12 +63,8 @@ export async function sites(assets: Map<string, Buffer>, worker: string) {
 			response.writeHead(404).end();
 			return;
 		}
-		const code = `(${bootstrap})(${JSON.stringify(origin)}, ${JSON.stringify(worker).replaceAll('<', '\\u003c')})`;
-		response.writeHead(200, {
-			...headers, 'Content-Type': 'text/html; charset=utf-8',
-			'Cross-Origin-Resource-Policy': 'cross-origin',
-			'Content-Security-Policy': `default-src 'none'; script-src ${hash(code)} 'wasm-unsafe-eval' blob:; worker-src blob:; require-trusted-types-for 'script'; trusted-types bootstrap; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${origin}`
-		}).end(page(code));
+		const result = runnerDocument(parentOrigin ?? origin, worker);
+		response.writeHead(200, result.headers).end(result.body);
 	});
 	for (const site of [app, runner]) {
 		site.on('upgrade', (_, socket) => { blocked.push('socket'); socket.destroy(); });

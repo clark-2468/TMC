@@ -45,13 +45,17 @@ async function probe(app: string, runtime: string) {
 }
 
 // Run in an opaque worker. The network tests exercise native APIs after the loader is gone.
-export function start(fixtures: Record<string, string>) {
+export function start(fixtures?: Record<string, string>) {
 	// Reserve the only allowed Trusted Types policy name before running any Python.
 	trustedTypes.createPolicy('bootstrap', {});
 	self.onmessage = event => {
 		const [port] = event.ports;
 		port.onmessage = async event => {
 			const { run, fixture, assets, app, runtime } = event.data;
+			if (typeof run !== 'string' || !assets || event.ports.length || (!fixtures && (fixture !== 'prepare' || Object.keys(event.data).length !== 3))) {
+				port.close();
+				return;
+			}
 			let sequence = 0;
 			function send(type: string, text = '') {
 				port.postMessage({ version: 1, run, sequence: sequence++, type, text });
@@ -133,26 +137,64 @@ class Console(io.TextIOBase):
 sys.stdin = Console()
 __file__ = "lesson.py"
 sys.argv = [__file__]`);
+				if (!fixtures) {
+					// Require the tested opaque, isolated context and inherited network and script restrictions.
+					if (self.origin !== 'null' || !self.crossOriginIsolated || !('Suspending' in WebAssembly)) {
+						throw new Error('Unsupported execution environment');
+					}
+					const denied = async (action: () => unknown) => {
+						try {
+							await action();
+						} catch {
+							return;
+						}
+						throw new Error('Missing sandbox restriction');
+					};
+					await denied(() => fetch('data:text/plain,tmc'));
+					await denied(() => indexedDB.databases());
+					await denied(() => trustedTypes.createPolicy('bootstrap', {}));
+					await denied(() => new Worker('data:text/javascript,'));
+				}
 				send('ready');
-				if (fixture === 'probe') {
+				if (fixtures && fixture === 'probe') {
 					send('stdout', JSON.stringify(await probe(app, runtime)));
 					send('done');
 					return;
 				}
-				if (!Object.hasOwn(fixtures, fixture)) {
-					throw new Error('Unknown fixture');
+				let source: string;
+				let filename = 'lesson.py';
+				if (fixtures) {
+					if (!Object.hasOwn(fixtures, fixture)) {
+						throw new Error('Unknown fixture');
+					}
+					source = fixtures[fixture];
+				} else {
+					const request = await new Promise<{ source: string; name: string }>((resolve, reject) => {
+						port.onmessage = ({ data, ports }) => {
+							port.onmessage = null;
+							if (data?.run !== run || ports.length || Object.keys(data).length !== 3 || typeof data.source !== 'string' || data.source.length > 65536 || typeof data.name !== 'string' || !/^[a-zA-Z0-9_-]{1,96}\.py$/.test(data.name)) {
+								reject(new Error('Invalid snapshot'));
+							} else {
+								resolve(data);
+							}
+						};
+					});
+					source = request.source;
+					filename = request.name;
+					python.globals.set('__file__', filename);
+					python.runPython('sys.argv = [__file__]');
 				}
-				await python.runPythonAsync(fixtures[fixture], { filename: 'lesson.py' });
+				await python.runPythonAsync(source, { filename });
 				python.runPython('sys.stdout.flush(); sys.stderr.flush()');
 				send('done');
 			} catch (error) {
-				send('stderr', String(error).slice(0, 1024));
+				send('stderr', String(error).slice(-1024));
 				send('error');
 			}
 		};
 	};
 }
 
-export function workerSource(fixtures: Record<string, string>) {
-	return `${probe}\n(${start})(${JSON.stringify(fixtures)})`;
+export function workerSource(fixtures?: Record<string, string>) {
+	return `${fixtures ? probe : ''}\n(${start})(${JSON.stringify(fixtures)})`;
 }

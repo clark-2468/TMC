@@ -7,6 +7,10 @@ on:
       - '.github/workflows/tmc-browser-python.yml'
       - '.github/actions/setup-pnpm/**'
       - 'scripts/tmc-python/**'
+      - 'scripts/test-tmc-web.mts'
+      - 'src/vs/workbench/browser/web.api.ts'
+      - 'build/pnpm-lock.yaml'
+      - 'remote/pnpm-lock.yaml'
       - 'src/vs/workbench/contrib/techMeCoding/**'
       - '.nvmrc'
       - 'package.json'
@@ -23,7 +27,10 @@ concurrency:
 jobs:
   isolation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      PNPM_CONFIG_FROZEN_LOCKFILE: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,7 +40,12 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - uses: ./.github/actions/setup-pnpm
+      - run: pnpm --dir build install --frozen-lockfile
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --dir remote --filter ./web install --frozen-lockfile --ignore-scripts
       - run: pnpm exec playwright install --with-deps --only-shell chromium
-      - run: pnpm exec tsc --noEmit --skipLibCheck --strict --target es2023 --module nodenext --allowImportingTsExtensions --types node scripts/tmc-python/*.mts
+      - run: pnpm exec tsc --noEmit --skipLibCheck --strict --target es2023 --module nodenext --allowImportingTsExtensions --types node scripts/tmc-python/*.mts scripts/test-tmc-web.mts
       - run: node scripts/tmc-python/test.mts
+      - run: pnpm run build-fast --client-only --force
+      - run: node scripts/test-tmc-web.mts --sources --python
+      - run: node scripts/test-tmc-web.mts --sources
