@@ -1,0 +1,58 @@
+name: TMC Windows process launch
+
+on:
+  pull_request:
+    branches: [web-migration]
+    paths:
+      - '.github/workflows/tmc-windows-spawn.yml'
+      - 'build/agent-sdk/agents/claude/package-lock.json'
+      - 'build/pnpm-lock.yaml'
+      - 'pnpm-lock.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  launch:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: pnpm --filter ./extensions/copilot/chat-lib install --frozen-lockfile --ignore-scripts
+      - run: pnpm --dir build install --frozen-lockfile --ignore-scripts
+      - run: npm ci --omit=optional --ignore-scripts
+        working-directory: build/agent-sdk/agents/claude
+      - name: Check normal native and batch launches through each dependency graph
+        shell: bash
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const assert = require('node:assert/strict');
+          const { createRequire } = require('node:module');
+          const path = require('node:path');
+          for (const [root, parent] of [
+            ['extensions/copilot/chat-lib', 'npm-run-all'],
+            ['build', '@malept/cross-spawn-promise'],
+            ['build/agent-sdk/agents/claude', '@modelcontextprotocol/sdk/client/stdio.js']
+          ]) {
+            const load = createRequire(require.resolve(parent, { paths: [path.resolve(root)] }));
+            const spawn = load('cross-spawn');
+            console.log(root, load('cross-spawn/package.json').version);
+            const child = spawn.sync(process.execPath, ['-p', 'process.argv[1]', 'two words ✓'], { encoding: 'utf8' });
+            assert.equal(child.status, 0);
+            assert.equal(child.stdout.trim(), 'two words ✓');
+            const npm = spawn.sync(path.join(path.dirname(process.execPath), 'npm.cmd'), ['--version'], { encoding: 'utf8' });
+            assert.equal(npm.status, 0);
+            assert.match(npm.stdout.trim(), /^\d+\.\d+\.\d+$/);
+          }
+          NODE
