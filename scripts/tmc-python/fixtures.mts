@@ -18,7 +18,11 @@ print(__name__, __file__)
 print("fresh" if "previous" not in globals() else "stale")
 previous = True
 `,
-	input: `print(input("Name? ") + " ✓")`,
+	input: `assert "ask" not in globals() and "Console" not in globals()
+sys = 3
+ask = run_sync = None
+print(input("Name? ") + " ✓")
+`,
 	error: `def divide():
     return 1 / 0
 divide()

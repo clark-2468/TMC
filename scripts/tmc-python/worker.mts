@@ -117,7 +117,9 @@ export function start(fixtures?: Record<string, string>) {
 				const python = await initialise();
 				python.setStdout(stream('stdout'));
 				python.setStderr(stream('stderr'));
-				python.globals.set('ask', () => new Promise<string>((resolve, reject) => {
+				// Keep console helpers out of __main__. Learners can rebind names such as sys and ask.
+				const consoleGlobals = python.runPython('dict()');
+				consoleGlobals.set('ask', () => new Promise<string>((resolve, reject) => {
 					port.onmessage = ({ data, ports }) => {
 						port.onmessage = null;
 						if (data?.run !== run || typeof data.line !== 'string' || data.line.length > 1024 || ports.length || Object.keys(data).length !== 2) {
@@ -134,9 +136,7 @@ from pyodide.ffi import run_sync
 class Console(io.TextIOBase):
     def readline(self, size=-1):
         return run_sync(ask()) + "\\n"
-sys.stdin = Console()
-__file__ = "lesson.py"
-sys.argv = [__file__]`);
+sys.stdin = Console()`, { globals: consoleGlobals });
 				if (!fixtures) {
 					// Require the tested opaque, isolated context and inherited network and script restrictions.
 					if (self.origin !== 'null' || !self.crossOriginIsolated || !('Suspending' in WebAssembly)) {
@@ -181,11 +181,12 @@ sys.argv = [__file__]`);
 					});
 					source = request.source;
 					filename = request.name;
-					python.globals.set('__file__', filename);
-					python.runPython('sys.argv = [__file__]');
 				}
+				python.globals.set('__file__', filename);
+				consoleGlobals.set('filename', filename);
+				python.runPython('sys.argv = [filename]', { globals: consoleGlobals });
 				await python.runPythonAsync(source, { filename });
-				python.runPython('sys.stdout.flush(); sys.stderr.flush()');
+				python.runPython('sys.stdout.flush(); sys.stderr.flush()', { globals: consoleGlobals });
 				send('done');
 			} catch (error) {
 				send('stderr', String(error).slice(-1024));
