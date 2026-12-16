@@ -21,6 +21,12 @@ The 3 December 2026 snapshot of `main` showed **334 open warnings: 193 Dependabo
 | Offline Windows first-lesson smoke test | The portable app had a launch check, but not an automated end-to-end check of a lesson, Python output and trace. | Added an opt-in test that uses a disposable profile and checks an offline lesson, draft and playback. No AI or new dependency. | Local Python output and trace checks passed. The Windows UI flow has not run; local patch only. |
 | Course JSON error messages | A rejected import previously pointed only to the enclosing step. | Identify the precise field or nested position without relaxing the v1 schema. | [PR #7](https://github.com/clark-2468/TMC/pull/7). Eight local test cases, all five lessons, and 3,424 compatibility comparisons passed. CodeQL, component checks and compile passed. A separate Linux Git worktree notification test timed out; it passed on PR #6. |
 
+## 16 December 2026
+
+**Verified fixed** · [Windows cross-spawn command injection](security-remediation/2026-12-15-cross-spawn.md#verification-after-integration). Four individual Dependabot records for GHSA-ghv9-86vm-4v8m confirmed Fixed by the owner on the default branch after [#23](https://github.com/clark-2468/TMC/pull/23). No dismissal. Do not assign these to the historical December baseline or calculate a new total without matching the complete inventory.
+
+**Triaged** · [node-semver range parsing](security-remediation/2026-12-16-semver.md) requires separate review of npm consumers and vendored code. No semver change in either process-launch fix.
+
 ## Next reviews
 
 Start with serious reachable warnings and groups of alerts that share a safe fix. Compare `tar` and KaTeX consumer ranges, shipped paths and build or runtime compatibility before proposing cross-major upgrades. Reconcile each merged batch against the baseline rather than inferring closure from a green PR or a smaller headline number.

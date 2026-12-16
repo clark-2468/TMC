@@ -48,6 +48,12 @@ With the corrected worker, the Chromium isolation suite, packaged opt-in workben
 
 Re-staging for `https://app.example.invalid` produced a 7,788-byte execution page and 559-byte header file. The hash matched the exact inline script. The staged policy retained network denial, the specific frame ancestor, blob worker restriction and Trusted Types. Check actual response headers on every proposed host. A denied data URL in the worker alone does not establish that all HTTPS connections are blocked. Repeat the [integration checks](web-migration.md#phase-2-integration-review) against the synchronised commit.
 
+## Merged branch verification
+
+On 16 December 2026, the merged tree at `04ef21bbd96` matched the approved runtime candidate including the host gate, protocol, loader and bootstrap. The staged files matched the previously tested bytes. Synthetic probes on the merged checkout confirmed the opaque isolated worker, no DOM or direct storage, denied network, redirect, module, script, WebSocket, duplicate policy and nested worker attempts. No probe reached either loopback service. Tampered integrity input, unexpected messages and replay, sequence and UTF-8 limits were rejected. The packaged workbench required opt-in and a user run. Cancellation and recovery passed. The full earlier output flood, input cancellation and timeout results remain applicable to the identical code. The latter tests were not rerun.
+
+These results apply to controlled Chromium loopback hosts. Continue requiring a separate credential-free execution site, strict headers, no redirects, no service workers or secrets, verified assets, an opaque frame, a fresh worker, bounded messages and an external watchdog. A project bridge would grant new authority and requires its own approval and containment tests. No real user files or credentials entered the test.
+
 ## Residual risk and approved scope
 
 A deliberate oversized allocation test does not establish a heap cap. Browser structured cloning can consume memory before a receiver validates data. Message floods, native code, additional browser channels, side channels, console diagnostics and renderer crashes need further testing. No real cookies, credentials, project storage, network services or learner work were used. No Firefox, WebKit, mobile, production HTTPS, full workbench header or credential-flow guarantee follows from these tests. A responsive test page is only preliminary evidence for the workbench.
