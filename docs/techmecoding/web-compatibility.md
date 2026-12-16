@@ -17,7 +17,7 @@ The baseline is the TMC web product at `05d7e24`. [Phase 2](web-python-security.
 | §8 · Markdown and plain text | Partially supported | Regular editor route exists for md, markdown and txt. Test encoding, oversized input and non-handle browsers. |
 | §3 · Side-by-side instructions, objectives, editor and navigation | Partially supported | Reflowing grid and resizable code area. Verify focus, large fonts, touch, panel resizing and independent reading modes. |
 | §3 · Predictions, text answers, hints and retry feedback | Fully supported | Tested all six exercises in Chromium. Normalises surrounding whitespace and line endings. Open-ended exercises still rely on the learner’s own check. No execution-based grading. |
-| §3 · Per-step drafts and progress | Partially supported | Tested navigation with an edited draft. Kept in the open input. Save-copy hand-off to an editor exists. Refresh, reopening and crash recovery are gaps. |
+| §3 · Per-step drafts and progress | Partially supported | Temporary by default. [Browser projects](web-project-storage.md) restore a saved step, draft and exercise after reload and explicit reopen in Chromium. Automatic reload depends on workbench editor restoration. |
 | §5 · Example line highlighting, captions and manual stepping | Fully supported | Checked all 35 frame positions and captions plus backwards navigation in Chromium. |
 | §§3–5 · Diagrams, data structures and accessible playback | Partially supported | Text, highlighted code, value changes and captions. Test accessible motion controls, keyboard, contrast, screen readers, non-colour cues and structural diagrams. |
 | §5 · Author examples versus recorded playback | Partially supported | Distinct labels, original source, seek, forward/back, play, pause and replay controls. Recorded-data reader tested separately. Verify timer, output and seek behaviour. |
@@ -33,12 +33,12 @@ The baseline is the TMC web product at `05d7e24`. [Phase 2](web-python-security.
 
 | Requirement | Status | Evidence or acceptance test |
 | --- | --- | --- |
-| Explorer file and directory create, open, edit, rename, delete and nesting | Partially supported | Workbench operations and optional handles exist. Missing persistent TMC project root, empty directory recovery and atomic subtree changes. |
+| Explorer file and directory create, open, edit, rename, delete and nesting | Partially supported | Workbench operations and optional handles exist. The store preserves explicit empty directories and binary contents. Explorer provider and atomic subtree operations remain pending. |
 | Python file access and editor synchronisation | Not yet implemented | Only one text snapshot and a restricted filename cross the boundary. No project handle or write-back. Test `open`, `pathlib`, compatible `os`, virtual paths, binary and text, conflicts, deletion, cross-project denial and Explorer events after the [integration gate](web-migration.md#phase-2-integration-review). |
 | Datasets and existing projects via selection or drop | Browser-limited | Verify direct directory permissions separately. Require universal file and ZIP import. Test py, txt, csv, json, xlsx, md, images and lesson formats without network transfer. |
 | Individual downloads, full ZIP backup and restore | Partially supported | Generic download paths exist. Require safe archive validation and byte-identical restoration to a clean profile. |
 | Preferences and workspace state | Partially supported | IndexedDB workbench storage exists. Check separation of users, origins, projects and browser profiles. |
-| Autosave, progress, imports, generated outputs, refresh and reopen | Not yet implemented | Test interruption mid-write, concurrent edits, damaged records, private mode, eviction and export under quota pressure. |
+| Autosave, progress, imports, generated outputs, refresh and reopen | Partially supported | Lesson autosave, stale-revision rejection, transaction abort and previous revision recovery tested. Project-wide imports, generated files, full browser restart, private mode and eviction remain open. |
 | Scientific packages, data import, cleaning and result exports | Not yet implemented | Standalone results below. Require on-demand versioned loads, deterministic examples, per-project manifests and download failure recovery. |
 | Figures and image output | Not yet implemented | Test PNG rendering, plot count, accessible descriptions, export and memory release. |
 | §§6, 11 · Tutor questions, examples, hints, feedback, exercises and trace explanations | Partially supported | Model service, question, step title and instructions, opt-in draft up to 4,000 characters. No verified web provider or automatic trace context. Test disclosure and denied requests. |
