@@ -23,7 +23,7 @@ export async function checkPython(page: Page, appOrigin: string, entry: string, 
 		console.log('Isolated workbench loaded');
 		const editor = page.locator('.tmc-lesson:visible');
 		const button = (name: string) => editor.getByRole('button', { name, exact: true });
-		const status = editor.locator('.tmc-navigation [role=status]');
+		const status = editor.getByRole('status', { name: 'Python runtime status', exact: true });
 		const state = (text: string) => expect(status).toHaveText(text, { timeout: 90000 });
 		const output = page.locator('.monaco-editor[data-uri^="tmc-python-output:"] .view-lines');
 		const lesson = { version: 1, title: 'Synthetic Python', objective: 'Try Python', steps: [{

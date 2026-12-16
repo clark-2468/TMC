@@ -288,7 +288,7 @@ export class LessonEditor extends EditorPane {
 			const run = dom.append(actions, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('runDraft', "Run")));
 			const stop = dom.append(actions, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('stopDraft', "Stop")));
 			const reset = dom.append(actions, dom.$('button', { type: 'button' }, localize('resetRuntime', "Reset Python")));
-			const status = dom.append(actions, dom.$('span', { role: 'status' }));
+			const status = dom.append(actions, dom.$('span', { role: 'status', 'aria-label': localize('pythonStatus', "Python runtime status") }));
 			const refresh = () => {
 				run.disabled = this.execution.busy;
 				stop.disabled = !this.execution.busy;
