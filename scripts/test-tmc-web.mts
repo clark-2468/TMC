@@ -105,6 +105,44 @@ async function checkLessons(page: Page) {
 	console.log('Rejected unsupported lesson version');
 }
 
+async function checkProject(page: Page) {
+	const lesson = { version: 1, title: 'Local project', objective: 'Keep edits', steps: [
+		{ title: 'Start', instruction: 'Edit the draft.', check: 'Read it.', code: 'print(1)' },
+		{ title: 'Continue', instruction: 'Predict.', check: 'Check.', code: 'print(2)', exercise: { prompt: 'Output?', expectedAnswer: '2' } }
+	] };
+	await importInstructions(page, 'local.tmc.json', JSON.stringify(lesson));
+	const editor = page.locator('.tmc-lesson:visible');
+	const button = (name: string) => editor.getByRole('button', { name, exact: true });
+	await button('Save Browser Project').click();
+	const name = page.locator('.quick-input-widget input:visible').first();
+	await name.fill('Saved lesson');
+	await name.press('Enter');
+	const status = editor.getByText('Saved in this browser · Saved lesson', { exact: true });
+	await expect(status).toBeVisible();
+	await button('Next step').click();
+	const answer = editor.locator('.tmc-exercise textarea');
+	await answer.fill('2');
+	await button('Check answer').click();
+	const draft = editor.locator('.tmc-code .view-lines');
+	await draft.click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.insertText(' # café');
+	await expect(draft).toContainText('café');
+	await expect(status).toBeVisible();
+	await page.reload();
+	await page.locator('.monaco-workbench').waitFor();
+	await page.evaluate(async entry => {
+		const { commands } = await import(entry);
+		void commands.executeCommand('techMeCoding.projects.open');
+	}, (sources ? '/static/sources/' : '/static/build/') + entry);
+	await page.locator('.quick-input-widget').getByText('Saved lesson', { exact: true }).first().click();
+	await expect(status).toBeVisible();
+	await expect(draft).toContainText('café');
+	await expect(answer).toHaveValue('2');
+	await expect(editor.locator('.tmc-exercise [role=status]')).toHaveText('Correct.');
+	console.log('Reopened the saved step, exercise and Unicode draft after reload');
+}
+
 await access(join(location, entry));
 const app = await createApp({ build: { type: sources ? 'sources' : 'static', location }, esm: true, coi: python });
 const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(), available: false, runnerOrigin: '' } : undefined;
@@ -163,6 +201,7 @@ try {
 				await page.goto(url);
 				await page.locator('.monaco-workbench').waitFor();
 				await checkLessons(page);
+				await checkProject(page);
 				await expect(page.locator('.tmc-lesson:visible').getByRole('button', { name: 'Run', exact: true })).toHaveCount(0);
 			}
 			expect(errors).toEqual([]);

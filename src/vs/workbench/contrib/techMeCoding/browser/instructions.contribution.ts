@@ -19,6 +19,7 @@ import { parseLesson } from './lesson.js';
 import { LessonEditor, LessonEditorInput } from './lessonEditor.js';
 import './python.contribution.js';
 import './browserPython.contribution.js';
+import './browserProjects.contribution.js';
 import './pythonEnvironment.contribution.js';
 import './generateLesson.contribution.js';
 
