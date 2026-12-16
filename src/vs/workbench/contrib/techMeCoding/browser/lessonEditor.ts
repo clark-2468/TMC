@@ -27,6 +27,7 @@ import { Lesson } from './lesson.js';
 import { LessonExerciseState, renderLessonExercise } from './lessonExercise.js';
 import { renderLessonTrace } from './lessonTrace.js';
 import { LessonTutor } from './lessonTutor.js';
+import { IPythonExecutionService } from './pythonExecution.js';
 import './media/lessonEditor.css';
 
 export class LessonEditorInput extends EditorInput {
@@ -76,6 +77,7 @@ export class LessonEditor extends EditorPane {
 		@IModelService private readonly modelService: IModelService,
 		@ILanguageService private readonly languageService: ILanguageService,
 		@IEditorService private readonly editorService: IEditorService,
+		@IPythonExecutionService private readonly execution: IPythonExecutionService,
 	) {
 		super(LessonEditor.ID, group, telemetryService, themeService, storageService);
 		this.tutor = instantiationService.createInstance(LessonTutor);
@@ -178,6 +180,23 @@ export class LessonEditor extends EditorPane {
 		this.tutor.render(instructions, step, () => draft.getValue(), this.controls);
 
 		const actions = dom.append(code, dom.$('.tmc-navigation'));
+		if (this.execution.enabled) {
+			const run = dom.append(actions, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('runDraft', "Run")));
+			const stop = dom.append(actions, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('stopDraft', "Stop")));
+			const reset = dom.append(actions, dom.$('button', { type: 'button' }, localize('resetRuntime', "Reset Python")));
+			const status = dom.append(actions, dom.$('span', { role: 'status' }));
+			const refresh = () => {
+				run.disabled = this.execution.busy;
+				stop.disabled = !this.execution.busy;
+				status.textContent = this.execution.status;
+			};
+			this.controls.add(dom.addDisposableListener(run, 'click', () => this.execution.run(draft)));
+			this.controls.add(dom.addDisposableListener(stop, 'click', () => this.execution.stop()));
+			this.controls.add(dom.addDisposableListener(reset, 'click', () => this.execution.reset()));
+			this.controls.add(this.execution.onDidChange(refresh));
+			this.execution.prepare();
+			refresh();
+		}
 		const openDraft = dom.append(actions, dom.$('button', { type: 'button' }, localize('openPythonDraft', "Open Draft in Python Editor")));
 		this.controls.add(dom.addDisposableListener(openDraft, 'click', async () => {
 			await this.editorService.openEditor({

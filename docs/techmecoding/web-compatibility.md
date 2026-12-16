@@ -2,7 +2,7 @@
 
 [Migration plan](web-migration.md) · [Build evidence and reproduction](web-build.md) · [Original requirements](../TMC_REQUIREMENTS.md)
 
-Scope is the TMC web product at `05d7e24`. **Fully supported** applies only to the named, tested operation in the baseline browser. **Partially supported** means a component exists with gaps. **Not yet implemented** means no integrated web path was found. **Browser-limited** indicates a platform restriction or dependence on optional APIs. **Requires additional investigation** marks unverified behaviour. **Requires optional backend infrastructure** applies to a particular optional service. Desktop evidence and standalone experiments do not confer web product support.
+The baseline is the TMC web product at `05d7e24`. [Phase 2](web-python-security.md) adds an opt-in host integration on the web-migration foundation. Unconfigured hosts keep the original behaviour. **Fully supported** applies only to the named, tested operation in the baseline browser. **Partially supported** means a component exists with gaps. **Not yet implemented** means no integrated web path was found. **Browser-limited** indicates a platform restriction or dependence on optional APIs. **Requires additional investigation** marks unverified behaviour. **Requires optional backend infrastructure** applies to a particular optional service. Desktop evidence and standalone experiments do not confer web product support.
 
 ## Learning and IDE requirements
 
@@ -23,9 +23,9 @@ Scope is the TMC web product at `05d7e24`. **Fully supported** applies only to t
 | §5 · Author examples versus recorded playback | Partially supported | Distinct labels, original source, seek, forward/back, play, pause and replay controls. Recorded-data reader tested separately. Verify timer, output and seek behaviour. |
 | §§5, 9 · Real browser recording, execution line, variables and changes | Not yet implemented | Port bounded CPython capture. Compare line timing, repeated lines and changed values with desktop fixtures. |
 | §5 · Calls, stack, globals, locals, conditionals, loops, returns, yields, exceptions and aliases | Not yet implemented | Desktop samples file-local frames and references. Distinguish pre-line values and returns, add explicit global scope and multi-file source mapping. |
-| §§2, 9 · Run snippet, full file, multi-file module and unit tests | Not yet implemented | Native commands exclude web. Test standard syntax, classes, package-relative imports, working directory and `unittest` exit status. |
-| §§2, 3, 9 · Output, errors, traceback and interactive input | Not yet implemented | Need ordered streams, source links, Unicode, EOF, waiting-state cancellation and isolated versus fallback input tests. |
-| §9 · Runtime progress, interrupt, stop, restart and memory limits | Not yet implemented | Exercise failed loads, infinite loops, allocation pressure, repeated restarts and continued editor interaction. |
+| §§2, 9 · Run snippet, full file, multi-file module and unit tests | Partially supported | Opted-in hosts run one Python draft or active Python text model snapshot. Selection, multi-file import and full unittest exit handling remain open. |
+| §§2, 3, 9 · Output, errors, traceback and interactive input | Partially supported | In-memory output editor, bounded streams, JSPI input and Python errors. Chromium regression coverage includes learner variables called `sys`, `ask` and `run_sync`. No source links or non-isolated fallback. |
+| §9 · Runtime progress, interrupt, stop, restart and memory limits | Partially supported | Progress, retry, Stop, deadline and fresh worker. Worker termination cannot enforce a hard memory cap. |
 | §2 · Interactive debugging | Requires additional investigation | Recorded playback cannot replace breakpoints, pause, inspect and resume. Evaluate debugger support against Pyodide. |
 | §2 · Terminal, system Git, pip, venv, arbitrary processes and OS paths | Browser-limited | Retain native tools and lessons. Validate browser Git and per-project package alternatives separately. Describe differences explicitly. |
 
@@ -34,7 +34,7 @@ Scope is the TMC web product at `05d7e24`. **Fully supported** applies only to t
 | Requirement | Status | Evidence or acceptance test |
 | --- | --- | --- |
 | Explorer file and directory create, open, edit, rename, delete and nesting | Partially supported | Workbench operations and optional handles exist. Missing persistent TMC project root, empty directory recovery and atomic subtree changes. |
-| Python file access and editor synchronisation | Not yet implemented | Test `open`, `pathlib`, compatible `os`, absolute virtual and relative paths, binary and text, conflicts, deletion and Explorer events. |
+| Python file access and editor synchronisation | Not yet implemented | Only one text snapshot and a restricted filename cross the boundary. No project handle or write-back. Test `open`, `pathlib`, compatible `os`, virtual paths, binary and text, conflicts, deletion, cross-project denial and Explorer events after the [integration gate](web-migration.md#phase-2-integration-review). |
 | Datasets and existing projects via selection or drop | Browser-limited | Verify direct directory permissions separately. Require universal file and ZIP import. Test py, txt, csv, json, xlsx, md, images and lesson formats without network transfer. |
 | Individual downloads, full ZIP backup and restore | Partially supported | Generic download paths exist. Require safe archive validation and byte-identical restoration to a clean profile. |
 | Preferences and workspace state | Partially supported | IndexedDB workbench storage exists. Check separation of users, origins, projects and browser profiles. |
@@ -44,10 +44,11 @@ Scope is the TMC web product at `05d7e24`. **Fully supported** applies only to t
 | §§6, 11 · Tutor questions, examples, hints, feedback, exercises and trace explanations | Partially supported | Model service, question, step title and instructions, opt-in draft up to 4,000 characters. No verified web provider or automatic trace context. Test disclosure and denied requests. |
 | §§6, 7, 11 · Structured lesson generation | Partially supported | Topic consent, timeout, bounded response, parser and review editor. Test missing models, network and rate errors, malformed and interrupted output. |
 | §11 · Shared-key AI | Requires optional backend infrastructure | Only if approved. No shared secrets on the client. Edit, import, run and learn independently of this service. |
-| §§9–11 · Isolation, resource controls, network and data privacy | Requires additional investigation | No integrated runner yet. Test every boundary in the [security review](web-migration.md#security-and-privacy-review) before enabling untrusted projects. |
+| §§9–11 · Isolation, resource controls, network and data privacy | Partially supported | See the [tested opaque frame, restrictions and residual risks](web-python-security.md). Production credentials, low-memory devices and other browsers need separate assessment. |
+| Windows process launch dependencies | Requires additional investigation | [#21](https://github.com/clark-2468/TMC/pull/21) passed hosted native and batch launch checks. Verify the merged locks, desktop packaging and agent artefact identity separately. The default branch needs its own remediation. |
 | §2 · Windows, macOS, Linux, ChromeOS, tablets and phones | Requires additional investigation | Test Chrome and Edge, Firefox and real Safari. Include Chromebook, Android and iPadOS with touch, soft keyboard, hardware shortcuts, narrow views and memory pressure. Chromium on Linux is one data point. |
 | Offline, PWA, cache updates and network recovery | Requires additional investigation | Manifest assets alone give no assurance. Test fresh and warm disconnected starts, interrupted package loads, mixed versions, cache eviction and rollback. |
-| §§12–15 · Build, testing, branch protection and release | Partially supported | Existing desktop and main checks retained. Add web-targeted continuous checks, production shell, artefacts and cross-engine regressions. Require explicit release approval. |
+| §§12–15 · Build, testing, branch protection and release | Partially supported | Targeted browser CI and CodeQL branch coverage. [Dependency priorities](web-dependencies.md), native smoke, public hosting and release checks remain open. |
 
 ## All five published lessons
 

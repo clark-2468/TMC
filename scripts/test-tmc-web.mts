@@ -12,10 +12,11 @@ import type { Lesson } from '../src/vs/workbench/contrib/techMeCoding/browser/le
 import { chromium, expect, type Page } from '@playwright/test';
 
 // The test-web CLI selects sources or a download. Use its local static build adapter.
-const { runServer } = createRequire(import.meta.url)('@vscode/test-web/out/server/main.js');
+const { default: createApp } = createRequire(import.meta.url)('@vscode/test-web/out/server/app.js');
 
 const lessons = resolve(import.meta.dirname, '../docs/techmecoding');
 const sources = process.argv.includes('--sources');
+const python = process.argv.includes('--python');
 const serve = process.argv.includes('--serve');
 if (sources && serve) {
 	throw new Error('Manual serving is restricted to the packaged workbench');
@@ -105,7 +106,36 @@ async function checkLessons(page: Page) {
 }
 
 await access(join(location, entry));
-const server: Server = await runServer('127.0.0.1', 0, { build: { type: sources ? 'sources' : 'static', location }, esm: true });
+const app = await createApp({ build: { type: sources ? 'sources' : 'static', location }, esm: true, coi: python });
+const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(), available: false, runnerOrigin: '' } : undefined;
+if (runtime) {
+	// Configure the real loopback response so Chromium can classify both sites correctly.
+	app.middleware.unshift(async (context: { path: string; body: string }, next: () => Promise<void>) => {
+		await next();
+		if (context.path === '/' && runtime.runnerOrigin) {
+			const address = server.address();
+			if (!address || typeof address === 'string') {
+				throw new Error('Expected local test server');
+			}
+			const config = JSON.stringify({ appOrigin: 'http://127.0.0.1:' + address.port, runnerOrigin: runtime.runnerOrigin });
+			context.body = context.body.replace('...config,', '...config, tmcPython: ' + config + ',');
+			expect(context.body).toContain(config);
+		}
+	});
+	app.use(async (context: { path: string; status: number; type: string; body: Buffer }) => {
+		const name = context.path.slice('/tmc-python/314.0.8/'.length);
+		const file = runtime.assets.get(name);
+		if (file && context.path === '/tmc-python/314.0.8/' + name) {
+			if (!runtime.available && name === 'pyodide.mjs') {
+				context.status = 503;
+				return;
+			}
+			context.type = name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream';
+			context.body = file;
+		}
+	});
+}
+const server: Server = app.listen(0, '127.0.0.1');
 try {
 	if (!server.listening) {
 		await once(server, 'listening');
@@ -126,9 +156,15 @@ try {
 			page.setDefaultTimeout(sources ? 180000 : 60000);
 			const errors: string[] = [];
 			page.on('pageerror', error => errors.push(error.message));
-			await page.goto(url);
-			await page.locator('.monaco-workbench').waitFor();
-			await checkLessons(page);
+			if (runtime) {
+				const { checkPython } = await import('./tmc-python/workbench.mts');
+				await checkPython(page, url, (sources ? '/static/sources/' : '/static/build/') + entry, importInstructions, runtime);
+			} else {
+				await page.goto(url);
+				await page.locator('.monaco-workbench').waitFor();
+				await checkLessons(page);
+				await expect(page.locator('.tmc-lesson:visible').getByRole('button', { name: 'Run', exact: true })).toHaveCount(0);
+			}
 			expect(errors).toEqual([]);
 		} finally {
 			await browser.close();
