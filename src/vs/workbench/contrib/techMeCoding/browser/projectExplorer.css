@@ -1,0 +1,47 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.tmc-project-files {
+	box-sizing: border-box;
+	height: 100%;
+	overflow: auto;
+	padding: 6px 12px;
+	overflow-wrap: anywhere;
+}
+
+.tmc-project-files .project-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-bottom: 8px;
+}
+
+.tmc-project-files button {
+	cursor: pointer;
+	background: var(--vscode-button-secondaryBackground);
+	color: var(--vscode-button-secondaryForeground);
+	border: 1px solid var(--vscode-button-border, transparent);
+	padding: 3px 6px;
+}
+
+.tmc-project-files .project-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.tmc-project-files .project-row button {
+	text-align: left;
+	background: transparent;
+	color: inherit;
+}
+
+.tmc-project-files button:hover {
+	background: var(--vscode-button-secondaryHoverBackground);
+	color: var(--vscode-button-secondaryForeground);
+}
+
+.tmc-project-files button:focus-visible {
+	outline: 1px solid var(--vscode-focusBorder);
+}

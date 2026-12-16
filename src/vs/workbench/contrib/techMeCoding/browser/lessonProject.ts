@@ -7,9 +7,9 @@ import { RunOnceScheduler, Sequencer } from '../../../../base/common/async.js';
 import { Emitter } from '../../../../base/common/event.js';
 import { Disposable } from '../../../../base/common/lifecycle.js';
 import { localize } from '../../../../nls.js';
-import { Lesson, parseLesson } from './lesson.js';
+import { Lesson, isLessonRecord, parseLesson } from './lesson.js';
 import type { LessonExerciseState } from './lessonExercise.js';
-import { ProjectError, ProjectSnapshot, ProjectStore } from './projectStore.js';
+import { ProjectError, ProjectSnapshot, ProjectStore, sameFiles } from './projectStore.js';
 
 export interface LessonProgress {
 	readonly format: 1;
@@ -19,8 +19,11 @@ export interface LessonProgress {
 	readonly exercises: (LessonExerciseState | null)[];
 }
 
-function decode(text: string): LessonProgress {
+export function decodeLessonProgress(text: string): LessonProgress {
 	const progress: LessonProgress = JSON.parse(text);
+	if (!isLessonRecord(progress, ['format', 'lesson', 'step', 'drafts', 'exercises'])) {
+		throw new ProjectError('invalid');
+	}
 	const parsed = parseLesson(progress.lesson);
 	if (!parsed.valid || progress.format !== 1 || !Number.isInteger(progress.step) || progress.step < 0 || progress.step >= parsed.lesson.steps.length) {
 		throw new ProjectError('invalid');
@@ -35,7 +38,7 @@ function decode(text: string): LessonProgress {
 		}
 	}
 	for (const state of progress.exercises) {
-		if (state !== null && (typeof state.answer !== 'string' || state.answer.length > 2000 || typeof state.checked !== 'boolean' || typeof state.hintOpen !== 'boolean')) {
+		if (state !== null && (!isLessonRecord(state, ['answer', 'checked', 'hintOpen']) || typeof state.answer !== 'string' || state.answer.length > 2000 || typeof state.checked !== 'boolean' || typeof state.hintOpen !== 'boolean')) {
 			throw new ProjectError('invalid');
 		}
 	}
@@ -99,7 +102,7 @@ export class LessonProject extends Disposable {
 		if (!base.lesson) {
 			throw new ProjectError('missing');
 		}
-		const progress = decode(base.lesson);
+		const progress = decodeLessonProgress(base.lesson);
 		this.base = base;
 		return progress;
 	}
@@ -125,12 +128,17 @@ export class LessonProject extends Disposable {
 			const generation = this.generation;
 			try {
 				const lesson = JSON.stringify(this.capture());
-				decode(lesson);
+				decodeLessonProgress(lesson);
 				if (copyName) {
-					this.base = await this.store.create({ name: copyName, directories: this.base?.directories ?? [], files: this.base?.files ?? new Map(), lesson });
+					const latest = this.base && !this.needsCopy ? await this.store.open(this.base.id) : this.base;
+					this.base = await this.store.create({ name: copyName, directories: latest?.directories ?? [], files: latest?.files ?? new Map(), lesson });
 				} else if (this.base) {
-					const revision = await this.store.save(this.base, { ...this.base, lesson });
-					this.base = { ...this.base, revision, lesson };
+					// Preserve intervening file edits without accepting stale lesson changes.
+					const latest = await this.store.open(this.base.id);
+					const filesOnly = !latest.recovered && latest.lesson === this.base.lesson && !sameFiles(latest, this.base);
+					const base = filesOnly ? latest : this.base;
+					const revision = await this.store.save(base, { ...base, lesson });
+					this.base = { ...base, revision, lesson };
 				}
 				this.saved = generation;
 				this.failure = undefined;

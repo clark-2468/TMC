@@ -139,6 +139,22 @@ suite('TMC browser projects', () => {
 		assert.notStrictEqual(project.id, other.id);
 	});
 
+	test('saving drafts and copying a lesson preserve intervening project file changes', async () => {
+		const project = disposables.add(new LessonProject(() => progress, store));
+		assert.ok(await project.flush('Lesson'));
+		const base = await store.open(project.id!);
+		const files = new Map([['answers.csv', new Uint8Array([1])]]);
+		await store.save(base, { ...base, files });
+		project.edit();
+		assert.ok(await project.flush());
+		const next = await store.open(project.id!);
+		assert.deepStrictEqual(next.files, files);
+		files.set('data.csv', new Uint8Array([2]));
+		await store.save(next, { ...next, files });
+		assert.ok(await project.flush('Copy'));
+		assert.deepStrictEqual((await store.open(project.id!)).files, files);
+	});
+
 	test('storage denial and quota errors retain unsaved state without automatic fallback', async () => {
 		for (const name of ['SecurityError', 'QuotaExceededError']) {
 			const denied = new ProjectStore(database, () => { throw new DOMException('Synthetic failure', name); });

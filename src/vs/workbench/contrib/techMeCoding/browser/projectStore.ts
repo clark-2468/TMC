@@ -19,6 +19,19 @@ export interface ProjectSnapshot extends ProjectContents {
 	readonly recovered: boolean;
 }
 
+export function sameFiles(a: ProjectSnapshot, b: ProjectSnapshot): boolean {
+	if (a.directories.length !== b.directories.length || a.files.size !== b.files.size || a.directories.some((path, i) => b.directories[i] !== path)) {
+		return false;
+	}
+	for (const [key, bytes] of a.files) {
+		const other = b.files.get(key);
+		if (!other || other.length !== bytes.length || bytes.some((value, i) => value !== other[i])) {
+			return false;
+		}
+	}
+	return true;
+}
+
 interface FileEntry {
 	readonly path: string;
 	readonly hash: string;
@@ -53,8 +66,8 @@ export class ProjectError extends Error {
 	}
 }
 
-const maxEntries = 1024;
-const maxBytes = 16 * 1024 * 1024;
+export const maxEntries = 1024;
+export const maxBytes = 16 * 1024 * 1024;
 const maxLessonBytes = 4 * 1024 * 1024;
 const encoder = new TextEncoder();
 
@@ -64,7 +77,7 @@ function checkName(name: string): void {
 	}
 }
 
-function checkTree(directories: readonly string[], files: readonly FileEntry[]): void {
+export function checkTree(directories: readonly string[], files: readonly Pick<FileEntry, 'path' | 'size'>[]): void {
 	if (!Array.isArray(directories) || !Array.isArray(files) || directories.length + files.length > maxEntries) {
 		throw new ProjectError('limit');
 	}
@@ -72,7 +85,7 @@ function checkTree(directories: readonly string[], files: readonly FileEntry[]):
 	const paths = new Set<string>();
 	let total = 0;
 	for (const file of files) {
-		if (!Number.isSafeInteger(file.size) || file.size < 0 || !/^[a-f0-9]{64}$/.test(file.hash)) {
+		if (!Number.isSafeInteger(file.size) || file.size < 0) {
 			throw new ProjectError('invalid');
 		}
 		total += file.size;
@@ -81,7 +94,7 @@ function checkTree(directories: readonly string[], files: readonly FileEntry[]):
 		}
 	}
 	for (const path of [...directories, ...files.map(file => file.path)]) {
-		if (typeof path !== 'string' || path.length > 512 || path.normalize('NFC') !== path) {
+		if (typeof path !== 'string' || path.length > 512 || /[\p{Cs}\p{Bidi_Control}]/u.test(path) || path.normalize('NFC') !== path) {
 			throw new ProjectError('invalid');
 		}
 		const parts = path.split('/');
@@ -99,7 +112,7 @@ function checkTree(directories: readonly string[], files: readonly FileEntry[]):
 	}
 }
 
-async function digest(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+export async function digest(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 	const hash = await crypto.subtle.digest('SHA-256', bytes);
 	return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -153,6 +166,9 @@ async function verify(id: string, entry: Revision, blobs: Map<string, Uint8Array
 	};
 	const files = new Map<string, Uint8Array>();
 	for (const file of m.files) {
+		if (!/^[a-f0-9]{64}$/.test(file.hash)) {
+			throw new ProjectError('corrupt');
+		}
 		const bytes = await read(file.hash, file.size);
 		if (bytes.length !== file.size) {
 			throw new ProjectError('corrupt');
