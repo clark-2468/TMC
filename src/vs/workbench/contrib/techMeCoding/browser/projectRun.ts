@@ -3,18 +3,11 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { crc32 } from './projectArchive.js';
 import { ProjectError, ProjectSnapshot, checkTree, maxBytes, maxEntries } from './projectStore.js';
+import type { RuntimeProject, RuntimeResult, RuntimeTree } from './pythonProtocol.js';
 
-export interface RuntimeTree {
-	readonly directories: string[];
-	readonly files: [string, Uint8Array][];
-}
-
-export interface RuntimeProject extends RuntimeTree {
-	readonly version: 2;
-	readonly revision: string;
-	readonly entry: string;
-}
+export type { RuntimeProject, RuntimeResult, RuntimeTree } from './pythonProtocol.js';
 
 export interface ProjectChanges {
 	readonly added: string[];
@@ -72,15 +65,60 @@ export function validateTree(value: unknown): RuntimeTree {
 	return tree;
 }
 
-export function receiveProject(data: unknown, request: RuntimeProject, ports: readonly MessagePort[], receive: (message: unknown, ports: readonly MessagePort[]) => unknown): RuntimeTree {
+export function receiveProject(data: unknown, request: RuntimeProject, ports: readonly MessagePort[], receive: (message: unknown, ports: readonly MessagePort[]) => unknown): RuntimeResult {
 	const message = data as Record<string, unknown>;
-	if (!message || Object.getPrototypeOf(message) !== Object.prototype || Object.keys(message).length !== 6 ||
+	if (!message || Object.getPrototypeOf(message) !== Object.prototype || Object.keys(message).length !== 7 ||
 		message.version !== 2 || message.type !== 'result' || message.revision !== request.revision) {
 		throw new Error('Invalid project result');
 	}
 	// Consume the same run ID, state transition and sequence budget as a terminal v1 event.
 	receive({ version: 1, run: message.run, sequence: message.sequence, type: 'done', text: '' }, ports);
-	return validateTree(message.tree);
+	const figures = message.figures;
+	if (!Array.isArray(figures) || figures.length > 4) {
+		throw new ProjectError('limit');
+	}
+	for (const bytes of figures) {
+		checkFigure(bytes);
+	}
+	return { tree: validateTree(message.tree), figures };
+}
+
+/** Accept only static, non-interlaced RGBA8 PNGs produced by the Agg pipeline. */
+export function checkFigure(bytes: Uint8Array): void {
+	if (!(bytes instanceof Uint8Array) || !(bytes.buffer instanceof ArrayBuffer) || Reflect.get(bytes.buffer, 'resizable') ||
+		bytes.byteLength !== bytes.buffer.byteLength || bytes.length > 1048576 || bytes.length < 57 ||
+		[137, 80, 78, 71, 13, 10, 26, 10].some((value, index) => bytes[index] !== value)) {
+		throw new ProjectError('invalid');
+	}
+	const view = new DataView(bytes.buffer);
+	const width = view.getUint32(16);
+	const height = view.getUint32(20);
+	if (!width || !height || width > 1600 || height > 1200 || bytes[24] !== 8 || bytes[25] !== 6 || bytes[26] || bytes[27] || bytes[28]) {
+		throw new ProjectError('limit');
+	}
+	let image = false;
+	let count = 0;
+	for (let offset = 8; offset + 12 <= bytes.length;) {
+		const length = view.getUint32(offset);
+		const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
+		const end = offset + 12 + length;
+		if (++count > 256 || end > bytes.length || crc32(bytes.subarray(offset + 4, end - 4)) !== view.getUint32(end - 4)) {
+			throw new ProjectError('invalid');
+		}
+		if (offset === 8) {
+			if (type !== 'IHDR' || length !== 13) {
+				throw new ProjectError('invalid');
+			}
+		} else if (type === 'IDAT') {
+			image = true;
+		} else if (type === 'IEND' && length === 0 && end === bytes.length && image) {
+			return;
+		} else if (image || (type !== 'pHYs' && type !== 'tEXt') || length > 2048) {
+			throw new ProjectError('invalid');
+		}
+		offset = end;
+	}
+	throw new ProjectError('invalid');
 }
 
 export function projectChanges(base: ProjectSnapshot, sent: RuntimeProject, result: RuntimeTree): ProjectChanges {

@@ -8,6 +8,10 @@
 
 The [project provider](web-project-files.md) mounts one browser project in the application. Files remain data, including imported Python, workspace configuration and unfinished lesson JSON. Learning Mode validates a lesson before displaying it. Opening a project grants no access to the execution site. The single-source Run action remains unchanged. [Run Project](web-project-python.md) sends a saved entry plus selected project files after explicit approval. The host withholds handles, project IDs and private progress. Version 2 replies are restricted to that run and revision. Treat every return as hostile, require user review and protect dirty, open and newer files at commit. Do not enable the new action outside an approved host.
 
+## Phase 3D package and figure boundary
+
+The [scientific asset inventory](web-scientific-python.md) extends the app's verified asset list. Only the trusted application downloads a selected package closure. The worker reads supplied bytes during boot and returns to the native blocked network environment before executing Python. A project result can also contain up to four checked PNGs. Image decoding is separate from project write-back. The host draws pixels on canvas and re-encodes downloads. Repeat the negative network, storage, protocol and rendering checks after changing any asset or runner.
+
 ## Trust boundaries
 
 Assume imported Python is hostile, including a programme that reaches arbitrary JavaScript inside its worker. The browser, the workbench, the versioned bootstrap and the exact verified distribution are trusted. Assets to protect include the user's session, workbench APIs, other projects, private files, prompts and availability. The worker may forge any result or suppress errors. Never treat its output as a grade, command, path, HTML or evidence of authorship.
@@ -66,7 +70,7 @@ The approved integration uses [IPythonExecutionService](../../src/vs/workbench/c
 
 Preparation starts with a Python editor or lesson. The host fetches and keeps verified files in memory. Each new execution uses a fresh frame. The worker reserves the policy name before Python, checks its opaque origin and isolation, then requires data fetch, IndexedDB and duplicate policy creation to fail. The active programme is sent only after ready. A fresh frame has a 60-second load deadline. A run has a 60-second deadline including prompts. Stop discards the frame and cancels pending requests. Reset also drops the cached assets and clears output. There is no cooperative interrupt, filesystem bridge, package or trace API.
 
-The snapshot contains only current text (at most 65,536 UTF-16 units) and a restricted basename or main.py. File and draft edits made during execution do not affect the run. The existing editor displays the bounded streams in order in a virtual text document. Input uses Quick Input with a 1,024-unit bound. Do not type secrets. Output and traceback links, persistence, terminal escapes and automatic execution are outside scope. The active text model must have Python language mode. No workspace traversal occurs.
+The single-file snapshot contains only current text (at most 65,536 UTF-16 units) and a restricted basename or main.py. File and draft edits made during execution do not affect the run. The existing editor displays the bounded streams in order in a virtual text document. Input uses Quick Input with a 1,024-unit bound. Do not type secrets. Output and traceback links, persistence, terminal escapes and automatic execution are outside scope. The active text model must have Python language mode. No workspace traversal occurs.
 
 ## Assets and distribution
 

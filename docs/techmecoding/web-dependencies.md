@@ -12,6 +12,10 @@ Independent `pnpm audit --json` results on the frozen baseline follow. These are
 | Build | 1 | 4 | 8 | 1 | Produces artefacts. Review CI permissions and untrusted build inputs. |
 | Remote | 0 | 23 | 1 | 1 | Only the KaTeX record had a path from the web importer. Remote server tar and Zod paths do not originate there. |
 
+## Phase 3D inventory
+
+See the [21 scientific wheels, licences and sizes](web-scientific-python.md#inventory). All hashes, versions and approved relationships are pinned. No npm inputs or cross-spawn safeguards changed. Maintain the independent semver investigation and retain distribution gates.
+
 ## Phase 3B inventory
 
 No new dependency or lockfile change. The [project archive reader and writer](web-project-files.md) use typed arrays, Web Crypto, browser streams and native raw DEFLATE decoding. Stored ZIPs use no decompressor. The project store retains IndexedDB schema 1. No scientific packages or additional execution assets are staged. Keep the independent semver investigation separate from this feature.

@@ -18,7 +18,7 @@ function requireValid(condition: boolean): asserts condition {
 	}
 }
 
-function crc32(bytes: Uint8Array): number {
+export function crc32(bytes: Uint8Array): number {
 	let value = -1;
 	for (const byte of bytes) {
 		value ^= byte;

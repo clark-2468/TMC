@@ -7,7 +7,8 @@ import { mainWindow } from '../../../../base/browser/window.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
-import { RuntimeProject, RuntimeTree, receiveProject } from './projectRun.js';
+import { resolveWheels, wheels } from './pythonPackages.js';
+import { RuntimeProject, RuntimeResult, receiveProject } from './projectRun.js';
 import { createPythonReceiver, manifest } from './pythonProtocol.js';
 
 export type IPythonSnapshot = RuntimeProject | {
@@ -20,7 +21,7 @@ export interface IPythonCallbacks {
 	ready(): void;
 	output(stream: 'stdout' | 'stderr', text: string): void;
 	input(): Promise<string | undefined>;
-	finish(reason: 'done' | 'error' | 'limit' | 'timeout' | 'failed' | 'cancelled', result?: RuntimeTree): void;
+	finish(reason: 'done' | 'error' | 'limit' | 'timeout' | 'failed' | 'cancelled', result?: RuntimeResult): void;
 }
 
 export function approvedRunner(config: { appOrigin: string; runnerOrigin: string } | undefined): string | undefined {
@@ -41,18 +42,51 @@ export function approvedRunner(config: { appOrigin: string; runnerOrigin: string
 	return undefined;
 }
 
-export async function loadPythonAssets(token: CancellationToken, progress: (count: number) => void) {
+export async function loadPythonAssets(token: CancellationToken, progress: (count: number) => void, libraries?: readonly string[]) {
+	const expected = new Map<string, { hash: string; size?: number }>();
+	if (libraries) {
+		for (const key of resolveWheels(libraries)) {
+			const { file, hash, size } = wheels[key];
+			expected.set(file, { hash, size });
+		}
+	} else {
+		for (const [name, hash] of Object.entries(manifest)) {
+			expected.set(name, { hash });
+		}
+	}
 	const controller = new AbortController();
 	const listener = token.onCancellationRequested(() => controller.abort());
 	const assets: Record<string, ArrayBuffer> = Object.create(null);
 	let count = 0;
 	try {
-		await Promise.all(Object.entries(manifest).map(async ([name, hash]) => {
+		await Promise.all([...expected].map(async ([name, { hash, size }]) => {
 			const response = await mainWindow.fetch('/tmc-python/314.0.8/' + name, { credentials: 'omit', redirect: 'error', signal: controller.signal });
 			if (!response.ok) {
 				throw new Error('Asset unavailable');
 			}
-			const bytes = await response.arrayBuffer();
+			let bytes: ArrayBuffer;
+			if (size !== undefined) {
+				const reader = response.body?.getReader();
+				if (!reader) {
+					throw new Error('Missing wheel');
+				}
+				const output = new Uint8Array(size);
+				let offset = 0;
+				while (true) {
+					const { done, value } = await reader.read();
+					if (done) {
+						break;
+					}
+					output.set(value, offset);
+					offset += value.length;
+				}
+				if (offset !== size) {
+					throw new Error('Truncated wheel');
+				}
+				bytes = output.buffer;
+			} else {
+				bytes = await response.arrayBuffer();
+			}
 			const digest = new Uint8Array(await mainWindow.crypto.subtle.digest('SHA-256', bytes));
 			if (Array.from(digest, n => n.toString(16).padStart(2, '0')).join('') !== hash) {
 				throw new Error('Invalid runtime digest');

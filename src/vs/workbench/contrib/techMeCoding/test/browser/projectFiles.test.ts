@@ -10,7 +10,8 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { FileChangeType, FileType } from '../../../../../platform/files/common/files.js';
 import { collectEntries, exportProject, readProjectLesson, restoreProject } from '../../browser/projectArchive.js';
 import { ProjectFiles, projectURI } from '../../browser/projectFiles.js';
-import { projectChanges, receiveProject, selectProject, validateTree } from '../../browser/projectRun.js';
+import { libraries, resolveWheels, wheels } from '../../browser/pythonPackages.js';
+import { checkFigure, projectChanges, receiveProject, selectProject, validateTree } from '../../browser/projectRun.js';
 import { createPythonReceiver } from '../../browser/pythonProtocol.js';
 import { ProjectContents, ProjectError, ProjectStore } from '../../browser/projectStore.js';
 
@@ -139,14 +140,14 @@ suite('TMC project files', () => {
 		for (const files of [[['../x', binary]], [['x', binary], ['X', binary]], [['x', binary.subarray(1)]], [['x', 'text']], [['x', new Uint8Array(16777217)]]]) {
 			assert.throws(() => validateTree({ ...tree, files }));
 		}
-		const message = { version: 2, run: 'id', sequence: 1, type: 'result', revision: sent.revision, tree };
+		const message = { version: 2, run: 'id', sequence: 1, type: 'result', revision: sent.revision, tree, figures: [] };
 		const receive = createPythonReceiver('id');
 		assert.throws(() => receiveProject(message, sent, [], receive));
 		receive({ version: 1, run: 'id', sequence: 0, type: 'ready', text: '' });
 		for (const patch of [{ run: 'other' }, { version: 3 }, { sequence: 4 }, { revision: 'other' }, { extra: 1 }]) {
 			assert.throws(() => receiveProject({ ...message, ...patch }, sent, [], receive));
 		}
-		assert.deepStrictEqual(receiveProject(message, sent, [], receive), tree);
+		assert.deepStrictEqual(receiveProject(message, sent, [], receive), { tree, figures: [] });
 		assert.throws(() => receiveProject(message, sent, [], receive));
 	});
 
@@ -162,6 +163,32 @@ suite('TMC project files', () => {
 
 suite('TMC project archive', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
+	test('scientific dependencies are bounded and restricted to the pinned closure', () => {
+		assert.deepStrictEqual(resolveWheels([]), []);
+		assert.deepStrictEqual(resolveWheels(['openpyxl']), ['openpyxl', 'et-xmlfile']);
+		const all = resolveWheels(libraries);
+		assert.strictEqual(all.length, 21);
+		assert.strictEqual(wheels.pillow.version, '13.0.0');
+		assert.strictEqual(all.reduce((sum, key) => sum + wheels[key].size, 0), 41027878);
+		assert.ok(all.every(key => wheels[key].size < 25 * 1024 * 1024 && /^[a-f0-9]{64}$/.test(wheels[key].hash)));
+		for (const name of ['micropip', '../numpy', '__proto__', 'https://example.invalid/a.whl']) {
+			assert.throws(() => resolveWheels([name]));
+		}
+	});
+
+	test('refuses active content and oversize, corrupt or trailing figure data', () => {
+		assert.throws(() => checkFigure(new TextEncoder().encode('<svg/>')), ProjectError);
+		assert.throws(() => checkFigure(new Uint8Array(1048577)), ProjectError);
+		const png = new Uint8Array(decodeBase64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=').buffer);
+		checkFigure(png);
+		assert.throws(() => checkFigure(new Uint8Array([...png, 0])), ProjectError);
+		const huge = png.slice();
+		new DataView(huge.buffer).setUint32(16, 1601);
+		assert.throws(() => checkFigure(huge), ProjectError);
+		png[44] ^= 1;
+		assert.throws(() => checkFigure(png), ProjectError);
+	});
+
 	test('exports exact binary data, empty folders and a public lesson.json independently of progress', async () => {
 		const lesson = JSON.stringify({
 			format: 1, step: 0, drafts: ['private'], exercises: [null],

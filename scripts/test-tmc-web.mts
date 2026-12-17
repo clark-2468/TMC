@@ -156,6 +156,8 @@ async function checkFiles(page: Page) {
 	await button('Close Project').click();
 	await enter('New Project', 'Synthetic files');
 	await enter('New Folder', 'empty');
+	await expect(button('Run Project')).toHaveCount(0);
+	await expect(button('Run with Libraries')).toHaveCount(0);
 	await expect(button('empty/')).toBeVisible();
 	await view.evaluate(element => {
 		const dataTransfer = new DataTransfer();
@@ -216,12 +218,36 @@ async function checkFiles(page: Page) {
 	}, (sources ? '/static/sources/' : '/static/build/') + entry);
 	await expect(button('second.py')).toBeVisible({ timeout: 20000 });
 	expect(await download('binary.bin')).toEqual(binary);
-	console.log('Explorer imported a dropped file, renamed it, restored the active project after reload, created a project, saved a CSV edit, downloaded files and restored binary bytes and an empty folder from ZIP');
+	console.log('Explorer import, rename, CSV autosave, individual download, ZIP restore and reload passed');
+
+	// A second browser context shares neither IndexedDB nor the session mount hint.
+	const fresh = await page.context().browser()!.newPage();
+	fresh.setDefaultTimeout(sources ? 180000 : 60000);
+	try {
+		await fresh.goto(page.url());
+		await fresh.locator('.monaco-workbench').waitFor();
+		await fresh.evaluate(async entry => {
+			const { commands } = await import(entry);
+			await commands.executeCommand('workbench.view.explorer');
+		}, (sources ? '/static/sources/' : '/static/build/') + entry);
+		const panel = fresh.locator('.tmc-project-files:visible');
+		const chooser = fresh.waitForEvent('filechooser');
+		await panel.getByRole('button', { name: 'Restore ZIP' }).click();
+		await (await chooser).setFiles({ name: 'backup.zip', mimeType: 'application/zip', buffer: zip });
+		await expect(panel.getByText('empty/', { exact: true })).toBeVisible();
+		const event = fresh.waitForEvent('download');
+		await panel.getByRole('button', { name: 'Manage binary.bin' }).click();
+		await fresh.locator('.quick-input-widget').getByText('Download', { exact: true }).click();
+		expect(await readFile(await (await event).path())).toEqual(binary);
+		console.log('Verified ZIP recovery in a fresh browser context');
+	} finally {
+		await fresh.close();
+	}
 }
 
 await access(join(location, entry));
 const app = await createApp({ build: { type: sources ? 'sources' : 'static', location }, esm: true, coi: python });
-const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(), available: false, runnerOrigin: '' } : undefined;
+const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(true), available: false, runnerOrigin: '' } : undefined;
 if (runtime) {
 	// Configure the real loopback response so Chromium can classify both sites correctly.
 	app.middleware.unshift(async (context: { path: string; body: string }, next: () => Promise<void>) => {
