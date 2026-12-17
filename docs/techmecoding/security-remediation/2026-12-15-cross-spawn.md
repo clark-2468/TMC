@@ -26,6 +26,12 @@ Used Node 24.22.1, pnpm 12.16.0 and the bundled npm 11.19.1 for the standalone n
 - Linux native Node launch with a spaced Unicode argument succeeded via npm-run-all, npm-run-all2, the build promise wrapper's dependency and the Claude MCP dependency. Build type checking, client compilation, six agent SDK tests, eight browser lesson tests, all five source lessons and invalid-version rejection passed. Early test and type-check attempts lacked root tar and tsc until installation finished. The source harness logged missing unbuilt extension bundles.
 - [Targeted Windows check](../../../.github/workflows/tmc-windows-spawn.yml) exercises native and ordinary npm.cmd launches. Hosted results must be checked separately. No exploit payloads, Windows desktop packaging, real agent runs, release upload or signed build were attempted. Confirm the default branch after any separately approved merge.
 
+## Verification after integration
+
+**Verified fixed on 16 December 2026.** [#21](https://github.com/clark-2468/TMC/pull/21) reached web-migration at `a3c94d16c26`. Independent [#23](https://github.com/clark-2468/TMC/pull/23) reached main at `62a4362fbd90b5933a8d0cc87e48fef8b00bdd55`. Its tree matched the tested head `df29199af59be8ca121e52263e5946635999c30f`. Both branches now resolve 6.0.10 and 7.1.2 in root, and 7.1.2 in build and standalone Claude. No affected resolution remains in the inspected locks.
+
+The [Windows job](https://github.com/clark-2468/TMC/actions/runs/49848366351) passed native and batch launch checks through both root versions, the build wrapper and the standalone MCP client. All five PR CodeQL analyses passed. The owner inspected all four individual Dependabot pages for GHSA-ghv9-86vm-4v8m after integration and confirmed **Fixed** on each. The display gave a relative time only. The integration received HTTP 403, so the owner’s inspection is the closure evidence. Monitoring concluded. The four records concern a single advisory. Other advisories, desktop packaging, agent approval checks and immutable release artefacts remain separate.
+
 ## Transitive paths before remediation
 
 These are the distinct importer and package-name paths from the resolved dependency snapshots, cross-checked against pnpm audit. Peer variants with the same chain of names are grouped. A path shows resolution and does not establish invocation. The same consumers remain after the patch.
