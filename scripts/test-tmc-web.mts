@@ -143,6 +143,82 @@ async function checkProject(page: Page) {
 	console.log('Reopened the saved step, exercise and Unicode draft after reload');
 }
 
+async function checkFiles(page: Page) {
+	page.setDefaultTimeout(20000);
+	const view = page.locator('.tmc-project-files:visible');
+	const button = (name: string) => view.getByRole('button', { name, exact: true });
+	const input = page.locator('.quick-input-widget input:visible').first();
+	const enter = async (label: string, value: string) => {
+		await button(label).click();
+		await input.fill(value);
+		await input.press('Enter');
+	};
+	await button('Close Project').click();
+	await enter('New Project', 'Synthetic files');
+	await enter('New Folder', 'empty');
+	await expect(button('empty/')).toBeVisible();
+	await view.evaluate(element => {
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(['# hello'], 'first.py'));
+		element.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+	});
+	await expect(button('first.py')).toBeVisible();
+	await button('Manage first.py').click();
+	await page.locator('.quick-input-widget').getByText('Rename or Move', { exact: true }).click();
+	await input.fill('second.py');
+	await input.press('Enter');
+	await expect(button('second.py')).toBeVisible();
+	const choose = page.waitForEvent('filechooser');
+	await button('Import Files').click();
+	const binary = Buffer.from([0, 1, 255, 0]);
+	await (await choose).setFiles([
+		{ name: 'values.csv', mimeType: 'text/csv', buffer: Buffer.from('x,y\n1,2') },
+		{ name: 'binary.bin', mimeType: 'application/octet-stream', buffer: binary }
+	]);
+	await button('values.csv').click();
+	const lines = page.locator('.monaco-editor[data-uri^="tmc-project:"] .view-lines:visible');
+	await expect(lines).toContainText('1,2');
+	await lines.click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.insertText('3');
+	await expect(lines).toContainText('1,23');
+	const download = async (name: string) => {
+		const event = page.waitForEvent('download');
+		if (name === 'Export ZIP') {
+			await button(name).click();
+		} else {
+			await button('Manage ' + name).click();
+			await page.locator('.quick-input-widget').getByText('Download', { exact: true }).click();
+		}
+		return readFile(await (await event).path());
+	};
+	await expect(view.locator('.project-status')).toHaveText('Files saved in this browser', { timeout: 10000 });
+	expect((await download('values.csv')).toString()).toBe('x,y\n1,23');
+	const zip = await download('Export ZIP');
+	await lines.click();
+	await page.keyboard.press('ControlOrMeta+k');
+	await page.keyboard.press('w');
+	await expect(lines).toHaveCount(0);
+	await button('Close Project').click();
+	const restore = page.waitForEvent('filechooser');
+	await button('Restore ZIP').click();
+	await (await restore).setFiles({ name: 'test.zip', mimeType: 'application/zip', buffer: zip });
+	await expect(button('empty/')).toBeVisible();
+	expect(await download('binary.bin')).toEqual(binary);
+	expect((await download('values.csv')).toString()).toBe('x,y\n1,23');
+	expect((await download('second.py')).toString()).toBe('# hello');
+	page.setDefaultTimeout(sources ? 180000 : 60000);
+	await page.reload();
+	await page.locator('.monaco-workbench').waitFor();
+	await page.evaluate(async entry => {
+		const { commands } = await import(entry);
+		await commands.executeCommand('workbench.view.explorer');
+	}, (sources ? '/static/sources/' : '/static/build/') + entry);
+	await expect(button('second.py')).toBeVisible({ timeout: 20000 });
+	expect(await download('binary.bin')).toEqual(binary);
+	console.log('Explorer imported a dropped file, renamed it, restored the active project after reload, created a project, saved a CSV edit, downloaded files and restored binary bytes and an empty folder from ZIP');
+}
+
 await access(join(location, entry));
 const app = await createApp({ build: { type: sources ? 'sources' : 'static', location }, esm: true, coi: python });
 const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(), available: false, runnerOrigin: '' } : undefined;
@@ -203,6 +279,7 @@ try {
 				await checkLessons(page);
 				await checkProject(page);
 				await expect(page.locator('.tmc-lesson:visible').getByRole('button', { name: 'Run', exact: true })).toHaveCount(0);
+				await checkFiles(page);
 			}
 			expect(errors).toEqual([]);
 		} finally {

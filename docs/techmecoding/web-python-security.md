@@ -4,6 +4,10 @@
 
 **Decision 04 approved for gated hosts only.** The initial synthetic experiment at `8d8fa658c65` preceded workbench integration. Evidence is limited to Linux Chromium 156.0.8078.79. There is no deployed origin, user content, server execution, account or shared secret. Recheck containment before widening the audience, adding packages or connecting persistence.
 
+## Phase 3B project boundary
+
+The [project provider](web-project-files.md) mounts one browser project in the application. Files remain data, including imported Python, workspace configuration and unfinished lesson JSON. Learning Mode validates a lesson before displaying it. Opening a project grants no access to the execution site. No directory handles, database keys, file bytes or lesson progress are added to the worker protocol. The explicit single-source Run action remains unchanged. Reassess authority and hostile return data before adding the separately authorised Phase 3C snapshot protocol.
+
 ## Trust boundaries
 
 Assume imported Python is hostile, including a programme that reaches arbitrary JavaScript inside its worker. The browser, the workbench, the versioned bootstrap and the exact verified distribution are trusted. Assets to protect include the user's session, workbench APIs, other projects, private files, prompts and availability. The worker may forge any result or suppress errors. Never treat its output as a grade, command, path, HTML or evidence of authorship.

@@ -12,6 +12,10 @@ Independent `pnpm audit --json` results on the frozen baseline follow. These are
 | Build | 1 | 4 | 8 | 1 | Produces artefacts. Review CI permissions and untrusted build inputs. |
 | Remote | 0 | 23 | 1 | 1 | Only the KaTeX record had a path from the web importer. Remote server tar and Zod paths do not originate there. |
 
+## Phase 3B inventory
+
+No new dependency or lockfile change. The [project archive reader and writer](web-project-files.md) use typed arrays, Web Crypto, browser streams and native raw DEFLATE decoding. Stored ZIPs use no decompressor. The project store retains IndexedDB schema 1. No scientific packages or additional execution assets are staged. Keep the independent semver investigation separate from this feature.
+
 ## Priorities
 
 1. [Windows command injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) accounts for all four critical resolutions. Root has cross-spawn 6.0.6 and 7.0.6, build and standalone Claude each have 7.0.6. The latter uses a separate npm lock and its own audit. The MCP stdio client and Windows runners warrant attention even though the browser has no such process API. [Separate PR #21](https://github.com/clark-2468/TMC/pull/21) contains the path inventory, compatible updates and Windows checks. Recheck on integration and after a default-branch scan. The two integration branches now carry the same patched locks. See the [closure record](security-remediation/2026-12-15-cross-spawn.md#verification-after-integration).

@@ -123,3 +123,15 @@ tmcPython: {
 ```
 
 Never derive these values from workspace settings, lesson data or query parameters. Do not deploy the test server. The automated integration harness opts in only on loopback, simulates a missing asset, exercises retry and checks for user-triggered execution. Omitting the option leaves the existing workbench available without browser Python. The security harness accepts fixed fixtures only. Only the gated integration test uses the separate application bootstrap with synthetic editor text.
+
+## Phase 3B browser regressions
+
+After the frozen setup and client transpilation, run these on the feature head. Use the synthetic project and the disposable Chromium context from the harness. The workflow also type checks the harness and runs the isolated Python tests.
+
+```bash
+pnpm run test-browser-no-install --browser chromium --run src/vs/workbench/contrib/techMeCoding/test/browser/projectFiles.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/projectStore.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/lesson.test.ts
+node scripts/test-tmc-web.mts --sources
+node scripts/test-tmc-web.mts --sources --python
+```
+
+See [Explorer, recovery and ZIP tests](web-project-files.md) for scope. Before release repeat the workbench scenarios against the integrated minified package, update the asset inventory, sample cold and warm loads and measure storage and memory costs.
