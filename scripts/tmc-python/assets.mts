@@ -41,7 +41,7 @@ async function patchedPillow(): Promise<Buffer> {
 	}
 	const chunks: Buffer[] = [];
 	list({ sync: true, onReadEntry(entry) {
-		if (entry.type === 'File' && entry.path === './' + wheels.pillow.file && entry.size === wheels.pillow.size) {
+		if (entry.type === 'File' && (entry.path === './' + wheels.pillow.file || entry.path === wheels.pillow.file) && entry.size === wheels.pillow.size) {
 			entry.on('data', chunk => chunks.push(Buffer.from(chunk)));
 		}
 	} }).end(archive);
