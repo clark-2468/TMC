@@ -5,22 +5,9 @@
 
 import { crc32 } from './projectArchive.js';
 import { ProjectError, ProjectSnapshot, checkTree, maxBytes, maxEntries } from './projectStore.js';
+import type { RuntimeProject, RuntimeResult, RuntimeTree } from './pythonProtocol.js';
 
-export interface RuntimeTree {
-	readonly directories: string[];
-	readonly files: [string, Uint8Array][];
-}
-
-export interface RuntimeResult {
-	readonly tree: RuntimeTree;
-	readonly figures: Uint8Array<ArrayBuffer>[];
-}
-
-export interface RuntimeProject extends RuntimeTree {
-	readonly version: 2;
-	readonly revision: string;
-	readonly entry: string;
-}
+export type { RuntimeProject, RuntimeResult, RuntimeTree } from './pythonProtocol.js';
 
 export interface ProjectChanges {
 	readonly added: string[];

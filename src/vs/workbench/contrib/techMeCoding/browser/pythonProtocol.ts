@@ -46,3 +46,19 @@ export function createPythonReceiver(id: string) {
 		return { type, text };
 	};
 }
+
+export interface RuntimeTree {
+	readonly directories: string[];
+	readonly files: [string, Uint8Array][];
+}
+
+export interface RuntimeResult {
+	readonly tree: RuntimeTree;
+	readonly figures: Uint8Array<ArrayBuffer>[];
+}
+
+export interface RuntimeProject extends RuntimeTree {
+	readonly version: 2;
+	readonly revision: string;
+	readonly entry: string;
+}

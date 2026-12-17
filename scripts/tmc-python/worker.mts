@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { RuntimeProject, RuntimeTree } from '../../src/vs/workbench/contrib/techMeCoding/browser/projectRun.ts';
+import type { RuntimeProject, RuntimeTree } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
 
 interface FileSystem {
 	mkdir(path: string): void;
