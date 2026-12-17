@@ -2,7 +2,7 @@
 
 Branch `web/project-files` · Implementation `9a93b4d06e15c7c2160dff12f634ae74068f8f8f` · Built on [Phase 3A, #25](https://github.com/clark-2468/TMC/pull/25) at `ee979f57488577113e8a128fd8def7d30006ab5c` · Integration base `web-migration` at `04ef21bbd968dab752f20ba4f3aeab9cb29fb45a`
 
-This checkpoint extends the [Phase 3 plan in #24](https://github.com/clark-2468/TMC/blob/2232559a09cda4297a186446628b7b3bed6c4bf7/docs/techmecoding/web-phase-3-plan.md). The owner approved the four decisions and staged implementation. [Roadmap](web-migration.md#phase-3-decisions) · [Storage](web-project-storage.md) · [Test commands](web-build.md#phase-3b-browser-regressions) · [Security](web-python-security.md#phase-3b-project-boundary)
+This checkpoint extends the [Phase 3 plan in #24](https://github.com/clark-2468/TMC/blob/2232559a09cda4297a186446628b7b3bed6c4bf7/docs/techmecoding/web-phase-3-plan.md). The owner approved the four decisions and staged implementation. [Roadmap](web-migration.md#phase-3-decisions) · [Storage](web-project-storage.md) · [Test commands](web-build.md#phase-3b-browser-regressions) · [Security](web-python-security.md#phase-3b-and-3c-project-boundary)
 
 ## Use the Explorer
 

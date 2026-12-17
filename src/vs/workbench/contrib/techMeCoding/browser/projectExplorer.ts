@@ -33,6 +33,8 @@ import { exportProject, maxArchive, readProjectLesson, restoreProject } from './
 import { ProjectFiles, projectScheme, projectURI } from './projectFiles.js';
 import { readSelection } from './projectImport.js';
 import { ProjectError, sameFiles } from './projectStore.js';
+import { projectChanges, selectProject } from './projectRun.js';
+import { IPythonExecutionService } from './pythonExecution.js';
 import './projectExplorer.css';
 
 export const projectViewId = 'techMeCoding.projectExplorer';
@@ -99,10 +101,10 @@ class ProjectExplorer extends ViewPane {
 	protected override renderBody(container: HTMLElement): void {
 		super.renderBody(container);
 		const root = dom.append(container, dom.$('.tmc-project-files'));
-		const { files, editors, prompts, notifications, commands, dialogs, copies } = this.instantiationService.invokeFunction(accessor => ({
+		const { files, editors, prompts, notifications, commands, dialogs, copies, python } = this.instantiationService.invokeFunction(accessor => ({
 			files: accessor.get(IProjectFiles), editors: accessor.get(IEditorService), prompts: accessor.get(IQuickInputService),
 			notifications: accessor.get(INotificationService), commands: accessor.get(ICommandService), dialogs: accessor.get(IDialogService),
-			copies: accessor.get(IWorkingCopyService)
+			copies: accessor.get(IWorkingCopyService), python: accessor.get(IPythonExecutionService)
 		}));
 		const controls = this._register(new DisposableStore());
 		const unsaved = new Error('unsaved');
@@ -122,7 +124,7 @@ class ProjectExplorer extends ViewPane {
 			});
 		};
 		const button = (parent: HTMLElement, label: string, task: () => Promise<unknown>) => {
-			const control = dom.append(parent, dom.$('button'));
+			const control = dom.append(parent, dom.$<HTMLButtonElement>('button'));
 			control.textContent = label;
 			controls.add(dom.addDisposableListener(control, 'click', () => run(task)));
 			return control;
@@ -157,6 +159,57 @@ class ProjectExplorer extends ViewPane {
 			}
 		};
 		this._register(copies.onDidChangeDirty(updateStatus));
+		const runProject = async () => {
+			const base = files.project;
+			if (!base || !python.enabled || python.busy) {
+				return;
+			}
+			requireClean();
+			const scripts = [...base.files.keys()].filter(path => path.endsWith('.py'));
+			if (!scripts.length) {
+				notifications.info(localize('noScript', "Create or import a .py file first."));
+				return;
+			}
+			const entry = (await prompts.pick(scripts.map(label => ({ label })), { title: localize('entry', "Choose a saved Python entry file") }))?.label;
+			if (!entry) {
+				return;
+			}
+			const choices = [...base.directories, ...base.files.keys()].filter(path => path !== entry);
+			const selected = choices.length ? await prompts.pick(choices.map(path => ({
+				label: path + (base.files.has(path) ? '' : '/'), path, picked: false
+			})), {
+				canPickMany: true,
+				title: localize('include', "Run {0} with selected saved files and parent folders", entry),
+				placeHolder: localize('access', "Python can read and print these files. Leave empty to run the entry alone.")
+			}) : [];
+			if (!selected) {
+				return;
+			}
+			const request = selectProject(base, entry, selected.map(item => item.path));
+			await files.assertCurrent(base);
+			requireClean();
+			const result = await python.runProject(request);
+			if (!result) {
+				return;
+			}
+			const changes = projectChanges(base, request, result);
+			const summary = [
+				...changes.added.map(path => localize('added', "Create {0}", path)),
+				...changes.modified.map(path => localize('modified', "Replace {0}", path)),
+				...changes.removed.map(path => localize('removed', "Delete {0}", path))
+			];
+			if (!summary.length) {
+				return;
+			}
+			const review = await dialogs.confirm({
+				type: 'warning', message: localize('review', "Apply Python changes to “{0}”?", base.name),
+				detail: summary.join('\n'), primaryButton: localize('apply', "Apply Changes"),
+				cancelButton: localize('discard', "Discard")
+			});
+			if (review.confirmed) {
+				await files.applyRun(base, changes, () => !dirty());
+			}
+		};
 		const draw = () => {
 			controls.clear();
 			dom.clearNode(root);
@@ -191,6 +244,18 @@ class ProjectExplorer extends ViewPane {
 			status = dom.append(root, dom.$('.project-status'));
 			status.setAttribute('role', 'status');
 			updateStatus();
+			if (python.enabled) {
+				const start = button(actions, localize('projectRun', "Run Project"), runProject);
+				const stop = button(actions, localize('projectStop', "Stop Python"), async () => python.stop());
+				const state = dom.append(root, dom.$('.project-python'));
+				const update = () => {
+					start.disabled = python.busy;
+					stop.disabled = !python.busy;
+					state.textContent = python.status;
+				};
+				controls.add(python.onDidChange(update));
+				update();
+			}
 			const create = async (folder: boolean) => {
 				const path = await prompts.input({ prompt: localize('path', "Relative path in an existing folder") });
 				if (path) {
