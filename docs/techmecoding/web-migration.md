@@ -1,6 +1,6 @@
 # TechMeCoding web migration
 
-**Phase 2 · Gated browser Python** | [Security evidence](web-python-security.md) · [Dependency triage](web-dependencies.md) | [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
+**Phase 2 validated · Phase 3 awaiting approval** | [Security evidence](web-python-security.md) · [Dependency triage](web-dependencies.md) | [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
 
 The goal is to take a beginner from a prediction to a real, editable, multi-file Python project in a browser. Ordinary editing, execution, tracing and data analysis must work without local installation, an account, AI or uploading the project. Preserve desktop releases and real-tool instruction throughout. This document distinguishes the current baseline from proposals that need experiments and approval.
 
@@ -82,10 +82,23 @@ Start with the existing single-file validator and renderer. Desktop recording li
 
 ## Phase 2 integration review
 
-Both PRs started at `web-migration` commit `0760e95`. A local tree comparison found no overlapping changes. The [security assessment](web-python-security.md) covers the approved, gated architecture. The following steps require separate evidence.
+16 December 2026. [#21](https://github.com/clark-2468/TMC/pull/21) reached `web-migration` at `a3c94d16c26e15e855d8a59cf38b891f16d79c8e`. That is the immediate parent of the [#22](https://github.com/clark-2468/TMC/pull/22) merge `04ef21bbd968dab752f20ba4f3aeab9cb29fb45a`. The tested `web/python-runtime` head `709cd699ee23ad630168edd8bef6b375964b8a48` and merged tip both resolve to tree `8ccc752bc4917b0041158f7467bba1d7585903e3`. There is no tracked difference, including CI, dependency inputs and the sandbox implementation.
 
-1. Review and manually merge [#21](https://github.com/clark-2468/TMC/pull/21) first. The Windows launch job passed at `3d30c11`. Preserve the [separate default-branch decision](web-dependencies.md#default-branch-follow-up).
-2. After GitHub confirms that merge, synchronise [#22](https://github.com/clark-2468/TMC/pull/22) with the resulting integration tip. Its browser and three CodeQL analyses passed at `962de43` before the console namespace correction. Check the latest head again. Require frozen installs, audits of the three affected graphs, client checks, a minified build and size inventory, the [isolation and workbench checks](web-build.md#phase-2-opt-in-verification), disabled-host lessons and fresh browser and CodeQL results. Verify Windows evidence against the actual lockfiles. The Windows path filter can skip a runtime-only diff.
-3. Hold #22 for manual approval. After merge, repeat validation on the actual combined tip and record the revisions, failures and outstanding risks. A clean Git tree comparison or an earlier passing run cannot establish this result.
+| Evidence | Result |
+| --- | --- |
+| Actual merged commit | Frozen root, build and remote web installs passed with Node 24.22.1, pnpm 12.16.0 and the existing supply-chain policy. Standalone Claude npm 11.19.1 ci passed without scripts or optional binaries. [Fresh audits](web-dependencies.md#default-branch-follow-up) retained other findings. No critical or cross-spawn records. |
+| Runtime and lessons on the merged checkout | Reused the byte-identical source tree’s minified package. In Linux Chromium 156 the deliberate 503 and reset, explicit Run, Unicode input, responsive editing, loop termination and editor recovery passed. Without opt-in, all five lessons passed and an unsupported version was rejected. The known optional language-detection 404 remains. |
+| Merged security checks | Re-staged the runner and assets. Contents matched the earlier stage byte for byte. Checked CSP script hash, policy and isolation headers. Re-ran the protocol assertions and the live probe, malformed reply and authority fixtures. See [security scope](web-python-security.md#merged-branch-verification). |
+| Reused evidence at the identical tree | Client build, client and build type checks, strict runtime script check, eight lesson unit tests, 72 Node regression tests, full standalone isolation suite, [browser CI](https://github.com/clark-2468/TMC/actions/runs/49846629071) and [three PR CodeQL analyses](https://github.com/clark-2468/TMC/actions/runs/49846628911) passed. No second compilation or full stress run. |
+| Package inventory rechecked | 2,323 files and 240,173,476 bytes for the minified web output. Including the staged assets, runner and headers gives 2,330 files and 253,712,359 bytes. Largest file 25,159,994 bytes, leaving 1,054,406 under 25 MiB. No distribution approval. |
+| Independent security work | [Windows evidence and four verified fixes](security-remediation/2026-12-15-cross-spawn.md#verification-after-integration) on main `62a4362fbd90b5933a8d0cc87e48fef8b00bdd55`. Both branches have identical affected locks. Keep the [semver recommendation](security-remediation/2026-12-16-semver.md) separate. |
 
-Keep Phase 3 pending until both merges and combined validation. Begin its design with a synthetic project, an explicitly scoped file snapshot and a validated change set. Test cross-project denial, cancellation without partial writes, stale edits, quota failure and export recovery before adding persistence, packages or figures. Project storage remains proposed. No change to desktop behaviour, release authority, main or public hosting is included.
+**Phase 2 complete for the approved gated scope.** [Post-merge CodeQL on web-migration](https://github.com/clark-2468/TMC/actions/runs/49870295929) passed JavaScript/TypeScript, Python and Actions. [Post-merge CodeQL on main](https://github.com/clark-2468/TMC/actions/runs/49870324102) also passed. No production host, sign-in, hard heap cap, cross-browser, mobile, native packaging or redistribution clearance follows from these results. Retain the [residual risks](web-python-security.md#residual-risk-and-approved-scope).
+
+The owner subsequently approved the [four Phase 3 decisions](web-phase-3-plan.md). See [Phase 3 validation](web-phase-3-validation.md) for tested feature heads and remaining limitations.
+
+### Continuation
+
+The original documentation checkpoint is `2232559a09cda4297a186446628b7b3bed6c4bf7`. Preserve the separate semver investigation. Both Phase 2 monitoring tasks are paused. No further evidence is required for the four confirmed Dependabot fixes.
+
+Review the documentation and stacked feature branches in order. Reconcile each branch with the current target after manual integration of its predecessor. Validate any code differences before running them. Keep Phase 4, releases, deployment, paid infrastructure and main-branch changes outside this work.

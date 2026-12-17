@@ -14,7 +14,7 @@ Independent `pnpm audit --json` results on the frozen baseline follow. These are
 
 ## Priorities
 
-1. [Windows command injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) accounts for all four critical resolutions. Root has cross-spawn 6.0.6 and 7.0.6, build and standalone Claude each have 7.0.6. The latter uses a separate npm lock and its own audit. The MCP stdio client and Windows runners warrant attention even though the browser has no such process API. [Separate PR #21](https://github.com/clark-2468/TMC/pull/21) contains the path inventory, compatible updates and Windows checks. Recheck on integration and after a default-branch scan. This runtime change does not include the fixes.
+1. [Windows command injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) accounts for all four critical resolutions. Root has cross-spawn 6.0.6 and 7.0.6, build and standalone Claude each have 7.0.6. The latter uses a separate npm lock and its own audit. The MCP stdio client and Windows runners warrant attention even though the browser has no such process API. [Separate PR #21](https://github.com/clark-2468/TMC/pull/21) contains the path inventory, compatible updates and Windows checks. Recheck on integration and after a default-branch scan. The two integration branches now carry the same patched locks. See the [closure record](security-remediation/2026-12-15-cross-spawn.md#verification-after-integration).
 2. Review [Zod](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) in the packaged Markdown and Mermaid extensions first. Both declare 4.4.3. [#20](https://github.com/clark-2468/TMC/pull/20) proposes 4.6.7, leaves v3 paths and overlaps other lockfile work. Confirm which inputs reach bundled validators. [KaTeX](https://github.com/advisories/GHSA-238p-pmpm-9mq7) 0.16.47 is present in the staged web tree and Markdown graphs. Evaluate 0.18.2 or later with rendering and sanitisation tests before crossing versions.
 3. Prioritise archive processing separately. The root and remote reports each include 22 high tar records. Distinguish remote extraction and build inputs from static web assets. The Python test harness verifies the exact archive digest before parsing regular files into memory. It extracts nothing to disk. Audit embedded CPython and Wasm dependencies separately from npm.
 4. [#11](https://github.com/clark-2468/TMC/pull/11) covers qs, XML adapters and test serialisation. [#12](https://github.com/clark-2468/TMC/pull/12) covers CSV, proxy certificate tests and IP handling. [#15](https://github.com/clark-2468/TMC/pull/15) targets simulation Electron, [#17](https://github.com/clark-2468/TMC/pull/17) Node source-map readers and [#18](https://github.com/clark-2468/TMC/pull/18) build authentication. Review runtime consumers before classifying tooling dependencies as unreachable. Reconcile shared lockfiles on a fresh base, retain policy checks and run packaging and desktop validation independently. None was merged here.
@@ -23,8 +23,15 @@ Before distribution obtain the remaining dashboard inventory, map exact versions
 
 ## Default branch follow-up
 
-On 16 December 2026 the three affected lockfiles on default branch `main` at `05d7e24` still matched `web-migration` at `0760e95`. The lockfile-only diff from #21 applied cleanly in a temporary main index. No other open main PR supplied the fix. Merging #21 into the migration branch leaves all four default-branch resolutions unchanged.
+[The independent main fix](https://github.com/clark-2468/TMC/pull/23) merged on 16 December 2026. The owner verified four Fixed statuses in Dependabot. The merged web and default branches have identical affected lockfiles. Check the Windows workflow filters separately in any future branch reconciliation. The main workflow covers both root majors, while the migration workflow has a narrower root sample.
 
-Recommend a separately approved PR based directly on refreshed main. Carry just the compatible 6.0.10 and 7.1.2 updates and appropriate review evidence. Adapt the Windows check to target main. Retargeting #21 would include unrelated migration changes. Recheck overlapping lockfiles, immutable agent artefacts, frozen installs, audits, Windows launches and default-branch security results. Confirm the four alerts after a fresh Dependabot scan. No main change or alert dismissal is authorised here.
+The merged web audit again showed no critical or cross-spawn records. Counts below refer to the registry audits, not the GitHub alert inventory.
 
-Registry checks at #21 commit `3d30c11` found no cross-spawn or critical records in root, build or standalone Claude. Root still had 27 high, 24 moderate and 9 low records. Build had 2 high, 10 moderate and 1 low. Claude reported zero. Since the earlier review, [the semver advisory](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) added three moderate range records in root and two in build on unchanged locks. Assess affected extension, test and tooling consumers separately.
+| Graph | High | Moderate | Low |
+| --- | ---: | ---: | ---: |
+| Root | 27 | 24 | 9 |
+| Build | 2 | 10 | 1 |
+| Remote | 23 | 2 | 1 |
+| Standalone Claude | 0 | 0 | 0 |
+
+See the independent [semver investigation](security-remediation/2026-12-16-semver.md). Prioritise reachable archive, Markdown, KaTeX and validator findings before introducing new import paths. No unrelated upgrades were applied.
