@@ -8,6 +8,10 @@ The baseline is the TMC web product at `05d7e24`. [Phase 2](web-python-security.
 
 [Phase 2 validation](web-migration.md#phase-2-integration-review) covers the merged workbench at `04ef21bbd96` in Linux Chromium 156. The tested surface is one explicitly run snapshot in an opted-in host. Repeated the packaged Python and five unconfigured-host lesson scenarios. Full project storage, file exchange, packages and integrated figures are still **not yet implemented**. [Phase 3 acceptance criteria](web-phase-3-plan.md) are proposals. Keep standalone experiments separate from product coverage.
 
+## Phase 3 integration candidates
+
+[Combined validation](web-phase-3-validation.md) covers persistent projects, editor and ZIP recovery, selected Python files, reviewed write-back, seven scientific libraries and bounded figures on the stacked review branches. The rows below gain implementation evidence as the feature PRs reach the integration branch. No other browser engine or release environment is certified.
+
 ## Learning and IDE requirements
 
 | Requirement | Status | Evidence or acceptance test |

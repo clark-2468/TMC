@@ -1,8 +1,8 @@
 # Phase 3 readiness and implementation plan
 
-**Proposed for owner review only. No implementation authorised.** See the [integration evidence](web-migration.md#phase-2-integration-review), [requirements](../TMC_REQUIREMENTS.md), [compatibility matrix](web-compatibility.md) and [execution threat model](web-python-security.md). Keep web changes in small PRs against `web-migration`. Keep desktop execution, v1 lesson validation, example playback and real-tool lessons intact. No account, server Python, learner installation, dataset upload or AI dependency.
+**The owner approved Phase 3 and all four decisions.** See [combined validation, actual scope and remaining work](web-phase-3-validation.md). The acceptance tests below describe the plan. Check the evidence before treating a proposed capability as verified. See the [integration evidence](web-migration.md#phase-2-integration-review), [requirements](../TMC_REQUIREMENTS.md), [compatibility matrix](web-compatibility.md) and [execution threat model](web-python-security.md). Keep web changes in small PRs against `web-migration`. Keep desktop execution, v1 lesson validation, example playback and real-tool lessons intact. No account, server Python, learner installation, dataset upload or AI dependency.
 
-## Decisions for approval
+## Approved decisions
 
 | Decision | Recommendation | Consequence |
 | --- | --- | --- |
@@ -11,14 +11,14 @@
 | Write-back and recovery | Stage a complete change set, show changes and require acceptance before applying Python writes. Autosave ordinary editor changes independently. | Prevents silent replacement or deletion by imported code. Conflicts require a choice. No partial application after cancellation. |
 | Libraries and figures | Use reviewed, versioned, on-demand package groups and bounded PNG output. Reject arbitrary installs and active content. | Requires package provenance, licence, memory and isolation checks before enabling each group. No general network access. |
 
-Approve the scope and these decisions before implementation. Keep direct OS directory access, broader execution privileges, cloud sync, provider-backed AI, paid services and deployment outside this approval. Request separate review for any later change of authority or isolation.
+Keep direct OS directory access, broader execution privileges, cloud sync, provider-backed AI, paid services and deployment outside this approval. Request separate review for any later change of authority or isolation.
 
 ## Reviewable implementation sequence
 
 ### 1. Project storage and Explorer
 
 - Specify a versioned manifest with an opaque project ID, current revision, explicit directory entries, file identity, relative path, byte length and content digest. Store immutable bytes separately from the manifest. Do not use a filename or a project ID supplied by Python as authorisation.
-- Register a project filesystem provider before workspace resolution. Open a folder through the workbench workspace provider. Route Explorer, text editors, imports and renames through `IFileService` and existing working-copy services. Support stat, list, read, write, watch, move, nested and empty folders and confirmed deletion. Send file events only after commit. Keep the desktop provider unchanged.
+- Register a project filesystem provider in the web workbench. Use a dedicated Browser Project view within Explorer so opening an imported project cannot grant workspace trust. Use the file service and working-copy services for normal editing. Use the registered provider for atomic batch imports and subtree changes. Support stat, list, read, write, watch, move, nested and empty folders and confirmed deletion. Send file events only after commit. Keep the desktop provider unchanged.
 - Canonicalise paths once. Enforce project membership for every operation. Reject traversal, absolute host paths, drive prefixes, ambiguous separators, links, reserved names and Unicode or case collisions. Preserve original binary bytes, encoding and line endings. Never flatten duplicate basenames.
 - **Exit test** · Create two projects with identical names and nested files. Rename a subtree, stop mid-write, refresh, close and reopen. Verify hashes and empty directories, atomic recovery and denial of cross-project access.
 

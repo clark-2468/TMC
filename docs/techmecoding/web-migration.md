@@ -95,10 +95,10 @@ Start with the existing single-file validator and renderer. Desktop recording li
 
 **Phase 2 complete for the approved gated scope.** [Post-merge CodeQL on web-migration](https://github.com/clark-2468/TMC/actions/runs/49870295929) passed JavaScript/TypeScript, Python and Actions. [Post-merge CodeQL on main](https://github.com/clark-2468/TMC/actions/runs/49870324102) also passed. No production host, sign-in, hard heap cap, cross-browser, mobile, native packaging or redistribution clearance follows from these results. Retain the [residual risks](web-python-security.md#residual-risk-and-approved-scope).
 
-**Next decision** · Review the [Phase 3 plan](web-phase-3-plan.md) and approve or revise project authority, runtime access, file write-back and package and figure handling. Implementation remains gated.
+The owner subsequently approved the [four Phase 3 decisions](web-phase-3-plan.md). See [Phase 3 validation](web-phase-3-validation.md) for tested feature heads and remaining limitations.
 
 ### Continuation
 
-The local documentation branch is `docs/phase-2-integration-review` based on the merged tip above. Preserve the independent semver worktree and its original untracked report. The new documentation includes a copy and further recommendations. The integration and alert watches are disabled. No further Dependabot evidence is required for the four confirmed alerts. Prior validation logs are in the workspace under `work/sync` and `work/merged-validation`. No separate completed integration run was available in the monitor history.
+The original documentation checkpoint is `2232559a09cda4297a186446628b7b3bed6c4bf7`. Preserve the separate semver investigation. Both Phase 2 monitoring tasks are paused. No further evidence is required for the four confirmed Dependabot fixes.
 
-Resume by confirming the integration SHA and reviewing the Phase 3 decisions with the owner. Both post-merge scans passed. Reuse evidence for an unchanged tree. Review any intervening changes and retest affected boundaries. Do not start Phase 3 without explicit approval. Keep desktop, release, credential, infrastructure and main-branch restrictions in force.
+Review the documentation and stacked feature branches in order. Reconcile each branch with the current target after manual integration of its predecessor. Validate any code differences before running them. Keep Phase 4, releases, deployment, paid infrastructure and main-branch changes outside this work.
