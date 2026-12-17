@@ -141,13 +141,33 @@ export function start(fixtures?: Record<string, string>) {
 
 			const base = 'https://runtime.invalid/';
 			const nativeFetch = self.fetch;
+			const lock = JSON.parse(new TextDecoder().decode(assets['pyodide-lock.json']));
+			const packages: string[] = [];
+			for (const name of Object.keys(assets)) {
+				if (!name.endsWith('.whl')) {
+					continue;
+				}
+				const [distribution, version] = name.split('-');
+				const key = distribution.replaceAll('_', '-');
+				if (key === 'openpyxl' || key === 'et-xmlfile') {
+					lock.packages[key] = {
+						name: key, version, file_name: name, package_type: 'package', install_dir: 'site',
+						imports: [distribution], depends: key === 'openpyxl' ? ['et-xmlfile'] : [],
+						sha256: key === 'openpyxl' ? '5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2' : '7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa'
+					};
+				}
+				if (lock.packages[key]?.file_name !== name) {
+					throw new Error('Unknown wheel');
+				}
+				packages.push(key);
+			}
 			const moduleUrl = (name: string) => URL.createObjectURL(new Blob([assets[name]], { type: 'text/javascript' }));
 			const loader = moduleUrl('pyodide.mjs');
 			const glue = moduleUrl('pyodide.asm.mjs');
 			async function initialise() {
 				const { loadPyodide } = await import(loader);
 				const { default: createPyodideModule } = await import(glue);
-				// Only two bootstrap reads. Nothing is fetched by the sandbox.
+				// Only verified, in-memory assets during bootstrap. Restore native fetch before any learner code.
 				self.fetch = async input => {
 					if (String(input) === base + 'pyodide.asm.wasm') {
 						return new Response(assets['pyodide.asm.wasm'], { headers: { 'Content-Type': 'application/wasm' } });
@@ -155,14 +175,25 @@ export function start(fixtures?: Record<string, string>) {
 					if (String(input) === base + 'python_stdlib.zip') {
 						return new Response(assets['python_stdlib.zip']);
 					}
+					const wheel = String(input).slice(base.length);
+					if (String(input) === base + wheel && wheel.endsWith('.whl') && Object.hasOwn(assets, wheel)) {
+						return new Response(assets[wheel]);
+					}
 					throw new Error('Unexpected bootstrap request');
 				};
 				try {
-					return await loadPyodide({
+					const instance = await loadPyodide({
 						indexURL: base, packageBaseUrl: base, createPyodideModule,
-						lockFileContents: JSON.parse(new TextDecoder().decode(assets['pyodide-lock.json'])),
+						lockFileContents: lock,
 						jsglobals: Object.create(null)
 					});
+					if (packages.length) {
+						await instance.loadPackage(packages, { messageCallback: () => {}, errorCallback: () => { throw new Error('Wheel installation failed'); } });
+						if (packages.some(name => !Object.hasOwn(instance.loadedPackages, lock.packages[name].name))) {
+							throw new Error('Incomplete Python package set');
+						}
+					}
+					return instance;
 				} finally {
 					self.fetch = nativeFetch;
 					URL.revokeObjectURL(loader);
@@ -192,6 +223,36 @@ export function start(fixtures?: Record<string, string>) {
 				python.setStderr(stream('stderr'));
 				// Keep console helpers out of __main__. Learners can rebind names such as sys and ask.
 				const consoleGlobals = python.runPython('dict()');
+				const figures: Uint8Array[] = [];
+				const capture = packages.includes('matplotlib');
+				if (capture) {
+					consoleGlobals.set('emit_png', (data: { toJs(): Uint8Array }) => {
+						if (figures.length >= 4) {
+							throw new Error('Figure limit');
+						}
+						const bytes = data.toJs();
+						if (!(bytes instanceof Uint8Array) || bytes.byteLength > 1048576) {
+							throw new Error('PNG limit');
+						}
+						figures.push(new Uint8Array(bytes));
+					});
+					python.runPython(`import io, matplotlib
+matplotlib.use('Agg')
+from matplotlib import pyplot as plt
+def publish(*args, **kwargs):
+    for number in plt.get_fignums():
+        figure = plt.figure(number)
+        w, h = figure.canvas.get_width_height()
+        if w > 1600 or h > 1200:
+            raise ValueError('Maximum figure dimensions are 1600 by 1200')
+        buffer = io.BytesIO()
+        figure.savefig(buffer, format='png', dpi=figure.dpi)
+        if buffer.tell() > 1048576:
+            raise ValueError('Maximum PNG size is 1 MiB')
+        emit_png(buffer.getvalue())
+        plt.close(figure)
+plt.show = publish`, { globals: consoleGlobals });
+				}
 				consoleGlobals.set('ask', () => new Promise<string>((resolve, reject) => {
 					port.onmessage = ({ data, ports }) => {
 						port.onmessage = null;
@@ -272,8 +333,11 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 				await python.runPythonAsync(source, { filename });
 				python.runPython('sys.stdout.flush(); sys.stderr.flush()', { globals: consoleGlobals });
 				if (project) {
+					if (capture) {
+						python.runPython('publish()', { globals: consoleGlobals });
+					}
 					const tree = collectProject(python.FS);
-					port.postMessage({ version: 2, run, sequence: sequence++, type: 'result', revision: project.revision, tree });
+					port.postMessage({ version: 2, run, sequence: sequence++, type: 'result', revision: project.revision, tree, figures });
 				} else {
 					send('done');
 				}

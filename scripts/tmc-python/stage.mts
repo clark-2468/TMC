@@ -15,7 +15,7 @@ if (!app || !destination || new URL(app).origin !== app || !app.startsWith('http
 	throw new Error('Expected an exact HTTPS application origin and a new output directory');
 }
 const root = resolve(destination);
-const assets = await loadAssets();
+const assets = await loadAssets(true);
 const document = runnerDocument(app, workerSource());
 await mkdir(root);
 const files = join(root, 'app/tmc-python/314.0.8');

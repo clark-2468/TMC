@@ -34,6 +34,7 @@ import { ProjectFiles, projectScheme, projectURI } from './projectFiles.js';
 import { readSelection } from './projectImport.js';
 import { ProjectError, sameFiles } from './projectStore.js';
 import { projectChanges, selectProject } from './projectRun.js';
+import { libraries, wheels } from './pythonPackages.js';
 import { IPythonExecutionService } from './pythonExecution.js';
 import './projectExplorer.css';
 
@@ -159,7 +160,8 @@ class ProjectExplorer extends ViewPane {
 			}
 		};
 		this._register(copies.onDidChangeDirty(updateStatus));
-		const runProject = async () => {
+		let gallery: { id: string; canvases: HTMLCanvasElement[] } | undefined;
+		const runProject = async (scientific: boolean) => {
 			const base = files.project;
 			if (!base || !python.enabled || python.busy) {
 				return;
@@ -185,14 +187,44 @@ class ProjectExplorer extends ViewPane {
 			if (!selected) {
 				return;
 			}
+			const packages = scientific ? await prompts.pick(libraries.map(label => ({
+				label, description: wheels[label].version
+			})), {
+				canPickMany: true, title: localize('packages', "Choose libraries for this run"),
+				placeHolder: localize('downloads', "Selected libraries and their dependencies download from this site.")
+			}) : [];
+			if (!packages || (scientific && !packages.length)) {
+				return;
+			}
 			const request = selectProject(base, entry, selected.map(item => item.path));
 			await files.assertCurrent(base);
 			requireClean();
-			const result = await python.runProject(request);
+			gallery = undefined;
+			draw();
+			const result = await python.runProject(request, packages.map(item => item.label));
 			if (!result) {
 				return;
 			}
-			const changes = projectChanges(base, request, result);
+			const changes = projectChanges(base, request, result.tree);
+			const canvases: HTMLCanvasElement[] = [];
+			for (const bytes of result.figures) {
+				// Decode into pixels only. No worker-supplied markup, URL or active document.
+				const bitmap = await mainWindow.createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+				try {
+					const canvas = root.ownerDocument.createElement('canvas');
+					canvas.width = bitmap.width;
+					canvas.height = bitmap.height;
+					canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+					canvases.push(canvas);
+				} finally {
+					bitmap.close();
+				}
+			}
+			if (files.project !== base || this._store.isDisposed) {
+				throw new ProjectError('conflict');
+			}
+			gallery = { id: base.id, canvases };
+			draw();
 			const summary = [
 				...changes.added.map(path => localize('added', "Create {0}", path)),
 				...changes.modified.map(path => localize('modified', "Replace {0}", path)),
@@ -216,6 +248,9 @@ class ProjectExplorer extends ViewPane {
 			status = undefined;
 			const project = files.project;
 			const actions = dom.append(root, dom.$('.project-actions'));
+			if (gallery?.id !== project?.id) {
+				gallery = undefined;
+			}
 			if (!project) {
 				button(actions, localize('create', "New Project"), async () => {
 					const name = await prompts.input({ prompt: localize('name', "Browser project name") });
@@ -245,16 +280,31 @@ class ProjectExplorer extends ViewPane {
 			status.setAttribute('role', 'status');
 			updateStatus();
 			if (python.enabled) {
-				const start = button(actions, localize('projectRun', "Run Project"), runProject);
+				const start = button(actions, localize('projectRun', "Run Project"), () => runProject(false));
+				const science = button(actions, localize('projectScience', "Run with Libraries"), () => runProject(true));
 				const stop = button(actions, localize('projectStop', "Stop Python"), async () => python.stop());
 				const state = dom.append(root, dom.$('.project-python'));
 				const update = () => {
-					start.disabled = python.busy;
+					science.disabled = start.disabled = python.busy;
 					stop.disabled = !python.busy;
 					state.textContent = python.status;
 				};
 				controls.add(python.onDidChange(update));
 				update();
+			}
+			if (gallery?.canvases.length) {
+				const figures = dom.append(root, dom.$('.project-figures'));
+				for (const [index, canvas] of gallery.canvases.entries()) {
+					canvas.setAttribute('role', 'img');
+					canvas.setAttribute('aria-label', localize('plot', "Python figure {0}", index + 1));
+					dom.append(figures, canvas);
+					button(figures, localize('savePlot', "Download Figure {0}", index + 1), async () => {
+						const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+						if (blob) {
+							dom.triggerDownload(new Uint8Array(await blob.arrayBuffer()), 'figure-' + (index + 1) + '.png');
+						}
+					});
+				}
 			}
 			const create = async (folder: boolean) => {
 				const path = await prompts.input({ prompt: localize('path', "Relative path in an existing folder") });

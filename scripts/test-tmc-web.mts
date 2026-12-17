@@ -156,6 +156,8 @@ async function checkFiles(page: Page) {
 	await button('Close Project').click();
 	await enter('New Project', 'Synthetic files');
 	await enter('New Folder', 'empty');
+	await expect(button('Run Project')).toHaveCount(0);
+	await expect(button('Run with Libraries')).toHaveCount(0);
 	await expect(button('empty/')).toBeVisible();
 	await view.evaluate(element => {
 		const dataTransfer = new DataTransfer();
@@ -221,7 +223,7 @@ async function checkFiles(page: Page) {
 
 await access(join(location, entry));
 const app = await createApp({ build: { type: sources ? 'sources' : 'static', location }, esm: true, coi: python });
-const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(), available: false, runnerOrigin: '' } : undefined;
+const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(true), available: false, runnerOrigin: '' } : undefined;
 if (runtime) {
 	// Configure the real loopback response so Chromium can classify both sites correctly.
 	app.middleware.unshift(async (context: { path: string; body: string }, next: () => Promise<void>) => {

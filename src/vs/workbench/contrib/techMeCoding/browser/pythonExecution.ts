@@ -21,7 +21,8 @@ import { IEditorService, SIDE_GROUP } from '../../../services/editor/common/edit
 import { IBrowserWorkbenchEnvironmentService } from '../../../services/environment/browser/environmentService.js';
 import { IStatusbarEntryAccessor, IStatusbarService, StatusbarAlignment } from '../../../services/statusbar/browser/statusbar.js';
 import { approvedRunner, createPythonSession, IPythonSnapshot, loadPythonAssets } from './pythonSandbox.js';
-import type { RuntimeProject, RuntimeTree } from './projectRun.js';
+import type { RuntimeProject, RuntimeResult } from './projectRun.js';
+import { resolveWheels } from './pythonPackages.js';
 import { manifest } from './pythonProtocol.js';
 
 export const IPythonExecutionService = createDecorator<IPythonExecutionService>('tmcPythonExecution');
@@ -34,7 +35,7 @@ export interface IPythonExecutionService {
 	readonly onDidChange: Event<void>;
 	prepare(): void;
 	run(model: ITextModel): void;
-	runProject(project: RuntimeProject): Promise<RuntimeTree | undefined>;
+	runProject(project: RuntimeProject, libraries: readonly string[]): Promise<RuntimeResult | undefined>;
 	stop(): void;
 	reset(): void;
 }
@@ -49,7 +50,7 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 	private session: ReturnType<typeof createPythonSession> | undefined;
 	private snapshot: IPythonSnapshot | undefined;
 	private entry: IStatusbarEntryAccessor | undefined;
-	private completeProject?: (result?: RuntimeTree) => void;
+	private completeProject?: (result?: RuntimeResult) => void;
 	private output = '';
 	private readonly resource = URI.from({ scheme: 'tmc-python-output', path: '/' + localize('output', "Python output") });
 	status = '';
@@ -96,7 +97,7 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 		}
 	}
 
-	private async start(runner: string): Promise<void> {
+	private async start(runner: string, libraries: readonly string[] = []): Promise<void> {
 		this.busy = true;
 		const source = new CancellationTokenSource();
 		const token = source.token;
@@ -116,8 +117,22 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 				}
 				this.assets = assets;
 			}
+			let prepared = this.assets;
+			if (libraries.length) {
+				const total = resolveWheels(libraries).length;
+				this.update(localize('packageStart', "Checking Python packages…"));
+				const selected = await loadPythonAssets(token, count => {
+					if (!token.isCancellationRequested) {
+						this.update(localize('packageLoad', "Loading packages ({0}/{1})", count, total));
+					}
+				}, libraries);
+				if (token.isCancellationRequested) {
+					return;
+				}
+				prepared = { ...prepared, ...selected };
+			}
 			this.update(localize('checking', "Checking Python sandbox…"));
-			this.session = this.current.add(createPythonSession(runner, this.assets, {
+			this.session = this.current.add(createPythonSession(runner, prepared, {
 				ready: () => {
 					mainWindow.clearTimeout(timer);
 					if (this.snapshot) {
@@ -172,13 +187,18 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 		}
 	}
 
-	runProject(project: RuntimeProject): Promise<RuntimeTree | undefined> {
+	runProject(project: RuntimeProject, libraries: readonly string[]): Promise<RuntimeResult | undefined> {
 		if (!this.enabled || this.busy) {
 			return Promise.resolve(undefined);
 		}
 		return new Promise(resolve => {
 			this.completeProject = resolve;
-			if (this.session) {
+			if (libraries.length && this.runner) {
+				this.current.clear();
+				this.session = undefined;
+				this.snapshot = project;
+				void this.start(this.runner, libraries);
+			} else if (this.session) {
 				this.execute(project);
 			} else {
 				this.snapshot = project;
@@ -201,7 +221,7 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 		this.models.getModel(this.resource)?.setValue('');
 	}
 
-	private finish(reason: 'cancelled' | 'timeout' | 'done' | 'error' | 'limit' | 'failed', result?: RuntimeTree): void {
+	private finish(reason: 'cancelled' | 'timeout' | 'done' | 'error' | 'limit' | 'failed', result?: RuntimeResult): void {
 		this.completeProject?.(reason === 'done' ? result : undefined);
 		this.completeProject = undefined;
 		this.current.clear();

@@ -45,3 +45,15 @@
 .tmc-project-files button:focus-visible {
 	outline: 1px solid var(--vscode-focusBorder);
 }
+
+.tmc-project-files .project-figures canvas {
+	display: block;
+	width: 100%;
+	height: auto;
+	margin: 8px 0 4px;
+}
+
+.tmc-project-files button:disabled {
+	cursor: default;
+	opacity: 0.6;
+}

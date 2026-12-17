@@ -9,9 +9,10 @@ import { join } from 'node:path';
 import { list } from 'tar';
 
 import { manifest } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
+import { libraries, resolveWheels, wheels } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonPackages.ts';
 export { manifest };
 
-export async function loadAssets() {
+export async function loadAssets(scientific = false) {
 	const files = new Map<string, Buffer>();
 	if (process.env.TMC_PYODIDE) {
 		for (const name of Object.keys(manifest)) {
@@ -37,6 +38,32 @@ export async function loadAssets() {
 		const file = files.get(name);
 		if (!file || createHash('sha256').update(file).digest('hex') !== hash) {
 			throw new Error('Invalid asset ' + name);
+		}
+	}
+	if (scientific) {
+		const lock = JSON.parse(files.get('pyodide-lock.json')!.toString());
+		for (const name of resolveWheels(libraries)) {
+			const wheel = wheels[name];
+			const pin = lock.packages[name];
+			if (!wheel.url && (pin?.sha256 !== wheel.hash || pin.file_name !== wheel.file || pin.version !== wheel.version ||
+				JSON.stringify(pin.depends) !== JSON.stringify(wheel.requires))) {
+				throw new Error('Wheel differs from runtime lock ' + name);
+			}
+			let bytes: Buffer;
+			if (process.env.TMC_WHEELS) {
+				bytes = await readFile(join(process.env.TMC_WHEELS, wheel.file));
+			} else {
+				const url = wheel.url ?? 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/' + wheel.file;
+				const response = await fetch(url, { redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(60000) });
+				if (!response.ok) {
+					throw new Error('Wheel unavailable ' + name);
+				}
+				bytes = Buffer.from(await response.arrayBuffer());
+			}
+			if (bytes.length !== wheel.size || createHash('sha256').update(bytes).digest('hex') !== wheel.hash) {
+				throw new Error('Invalid wheel ' + name);
+			}
+			files.set(wheel.file, bytes);
 		}
 	}
 	return files;

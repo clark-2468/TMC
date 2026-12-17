@@ -11,6 +11,14 @@ export async function checkPython(page: Page, appOrigin: string, entry: string, 
 	const assets = runtime.assets;
 	const host = await sites(assets, workerSource(), appOrigin);
 	try {
+		const wheels = new Set<string>();
+		page.on('request', request => {
+			const url = new URL(request.url());
+			if (url.pathname.endsWith('.whl')) {
+				expect(url.origin).toBe(appOrigin);
+				wheels.add(url.pathname);
+			}
+		});
 		runtime.runnerOrigin = host.runtime;
 		page.on('requestfailed', request => {
 			if (request.url().startsWith(host.runtime)) {
@@ -68,14 +76,15 @@ export async function checkPython(page: Page, appOrigin: string, entry: string, 
 		}, entry);
 		await expect(output).toContainText('42', { timeout: 90000 });
 		console.log('Python editor run passed after termination');
-		await checkProjects(page, entry);
+		expect(wheels.size).toBe(0);
+		await checkProjects(page, entry, wheels);
 		expect(host.blocked).toEqual([]);
 	} finally {
 		host.close();
 	}
 }
 
-async function checkProjects(page: Page, entry: string) {
+async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
 	await page.evaluate(async entry => {
 		const { commands } = await import(entry);
 		await commands.executeCommand('workbench.view.explorer');
@@ -113,16 +122,23 @@ async function checkProjects(page: Page, entry: string) {
 		'stop.py': 'open("partial", "w").write("x")\nprint("waiting-stop", flush=True)\nwhile True: pass',
 		'fail.py': 'open("partial", "w").write("x")\nassert False'
 	});
-	const start = async (script: string, include: string[] = []) => {
-		await button('Run Project').click();
+	const start = async (script: string, include: string[] = [], science = false) => {
+		await button(science ? 'Run with Libraries' : 'Run Project').click();
 		await picker.getByText(script, { exact: true }).click();
-		await expect(picker.getByText('private.txt', { exact: true })).toBeVisible();
+		await expect(picker.locator('.monaco-checkbox').first()).toBeVisible();
 		for (const file of include) {
+			await input.fill(file);
 			const row = picker.locator('.monaco-list-row').filter({ hasText: file });
 			await row.locator('.monaco-checkbox').click();
 			await expect(row).toHaveAttribute('aria-checked', 'true');
+			await input.fill('');
 		}
 		await input.press('Enter');
+		if (science) {
+			await expect(picker.getByText('numpy', { exact: true })).toBeVisible();
+			await picker.getByRole('checkbox', { name: 'Toggle all checkboxes' }).click();
+			await input.press('Enter');
+		}
 	};
 	const state = (text: string) => expect(view.locator('.project-python')).toHaveText(text, { timeout: 90000 });
 	const output = page.locator('.monaco-editor[data-uri^="tmc-python-output:"] .view-lines:visible').first();
@@ -140,4 +156,59 @@ async function checkProjects(page: Page, entry: string) {
 	await state('Python error. See Python output.');
 	await expect(button('partial')).toHaveCount(0);
 	console.log('Selected project imports, CSV, binary write-back, cancellation and assertion rollback passed');
+	expect(wheels.size).toBe(0);
+	await upload({
+		'analysis.py': [
+			'import json, numpy as np, pandas as pd, sympy as sp',
+			'from scipy import stats',
+			'from sklearn.linear_model import LinearRegression',
+			'from openpyxl import load_workbook',
+			'import matplotlib.pyplot as plt',
+			'from pathlib import Path',
+			'assert not Path("private.txt").exists()',
+			'data = pd.read_csv("data.csv").dropna()',
+			'x = data.x.to_numpy()',
+			'assert np.dot(x, x) == 14 and stats.describe(x).mean == 2',
+			'assert abs(LinearRegression().fit(x[:, None], data.y).predict([[4]])[0] - 8) < 0.001',
+			't = sp.Symbol("t")',
+			'assert sp.diff(t**2, t) == 2*t',
+			'data.to_excel("clean.xlsx", index=False, engine="openpyxl")',
+			'assert load_workbook("clean.xlsx").active["B4"].value == 6',
+			'assert pd.read_excel("clean.xlsx", engine="openpyxl").shape == (3, 2)',
+			'Path("report.json").write_text(json.dumps({"mean": float(x.mean())}))',
+			'assert json.loads(Path("report.json").read_text())["mean"] == 2',
+			'fig, axes = plt.subplots(2, 2)',
+			'axes[0,0].plot(x, data.y)',
+			'axes[0,1].scatter(x, data.y)',
+			'axes[1,0].bar(x, data.y)',
+			'axes[1,1].hist(x)',
+			'plt.savefig("results.png")',
+			'plt.show()',
+			'plt.figure(); plt.plot(data.y)',
+			'print("science-ok")'
+		].join('\n'),
+		'data.csv': 'x,y\n1,2\n2,4\n3,6\n4,'
+	});
+	const storage = await page.evaluate(() => navigator.storage.estimate());
+	console.log('Synthetic profile site quota and usage in bytes', storage.quota, storage.usage);
+	const started = Date.now();
+	await start('analysis.py', ['data.csv'], true);
+	await state('Python running');
+	console.log('Scientific startup including picker automation', Date.now() - started, 'ms');
+	await expect(output).toContainText(/science-ok|Error|Traceback/, { timeout: 125000 });
+	await expect(output).toContainText('science-ok');
+	expect(wheels.size).toBe(21);
+	await state('Python finished');
+	await page.getByRole('button', { name: 'Apply Changes', exact: true }).click();
+	for (const name of ['clean.xlsx', 'report.json', 'results.png']) {
+		await expect(button(name)).toBeVisible();
+	}
+	await expect(view.locator('canvas')).toHaveCount(2);
+	const image = page.waitForEvent('download');
+	await button('Download Figure 1').click();
+	const { readFile } = await import('node:fs/promises');
+	const png = await readFile(await (await image).path());
+	expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+	console.log('Seven libraries, cleaned spreadsheet, JSON and two PNG figures', Date.now() - started, 'ms', png.length, 'bytes');
+
 }
