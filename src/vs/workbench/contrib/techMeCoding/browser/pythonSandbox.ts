@@ -7,18 +7,20 @@ import { mainWindow } from '../../../../base/browser/window.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
+import { RuntimeProject, RuntimeTree, receiveProject } from './projectRun.js';
 import { createPythonReceiver, manifest } from './pythonProtocol.js';
 
-export interface IPythonSnapshot {
+export type IPythonSnapshot = RuntimeProject | {
+	readonly version?: undefined;
 	readonly source: string;
 	readonly name: string;
-}
+};
 
 export interface IPythonCallbacks {
 	ready(): void;
 	output(stream: 'stdout' | 'stderr', text: string): void;
 	input(): Promise<string | undefined>;
-	finish(reason: 'done' | 'error' | 'limit' | 'timeout' | 'failed' | 'cancelled'): void;
+	finish(reason: 'done' | 'error' | 'limit' | 'timeout' | 'failed' | 'cancelled', result?: RuntimeTree): void;
 }
 
 export function approvedRunner(config: { appOrigin: string; runnerOrigin: string } | undefined): string | undefined {
@@ -80,6 +82,7 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 	let connected = false;
 	let prepared = false;
 	let running = false;
+	let project: RuntimeProject | undefined;
 	let deadline: number | undefined;
 	const fail = () => callbacks.finish('failed');
 	function handshake(event: MessageEvent) {
@@ -110,7 +113,12 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 			return;
 		}
 		try {
-			const { type, text } = validate(event.data, event.ports);
+			const data = event.data;
+			if (project && data?.version === 2) {
+				callbacks.finish('done', receiveProject(data, project, event.ports, validate));
+				return;
+			}
+			const { type, text } = validate(data, event.ports);
 			if (type === 'ready') {
 				prepared = true;
 				callbacks.ready();
@@ -130,7 +138,7 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 					}
 				}, () => { if (!store.isDisposed) { fail(); } });
 			} else if (type === 'done' || type === 'error' || type === 'limit') {
-				callbacks.finish(type);
+				callbacks.finish(type === 'done' && project ? 'failed' : type);
 			}
 		} catch {
 			fail();
@@ -144,6 +152,7 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 				return;
 			}
 			running = true;
+			project = snapshot.version === 2 ? snapshot : undefined;
 			deadline = mainWindow.setTimeout(() => callbacks.finish('timeout'), 60000);
 			port.postMessage({ run, ...snapshot });
 		}

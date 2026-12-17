@@ -10,6 +10,8 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { FileChangeType, FileType } from '../../../../../platform/files/common/files.js';
 import { collectEntries, exportProject, readProjectLesson, restoreProject } from '../../browser/projectArchive.js';
 import { ProjectFiles, projectURI } from '../../browser/projectFiles.js';
+import { projectChanges, receiveProject, selectProject, validateTree } from '../../browser/projectRun.js';
+import { createPythonReceiver } from '../../browser/pythonProtocol.js';
 import { ProjectContents, ProjectError, ProjectStore } from '../../browser/projectStore.js';
 
 const binary = new Uint8Array([0, 1, 255, 0]);
@@ -100,6 +102,52 @@ suite('TMC project files', () => {
 		await assert.rejects(provider.writeFile(projectURI(id, 'x'), binary, write), { code: 'conflict' });
 		assert.deepStrictEqual([...(await store.open(id)).files.keys()], ['new']);
 		assert.strictEqual(changes, 0);
+	});
+
+	test('only selected project data crosses the boundary, with no private state or project ID', async () => {
+		await provider.importFiles(id, collectEntries([{ path: 'lib/main.py', bytes: binary }]));
+		const base = provider.project!;
+		const sent = selectProject(base, 'lib/main.py', ['src/empty']);
+		assert.deepStrictEqual(Object.keys(sent).sort(), ['directories', 'entry', 'files', 'revision', 'version']);
+		assert.deepStrictEqual(sent.directories, ['lib', 'src', 'src/empty']);
+		assert.deepStrictEqual(sent.files.map(([path]) => path), ['lib/main.py']);
+		assert.throws(() => projectChanges(base, sent, { directories: [], files: [['lesson.json', binary]] }), ProjectError);
+		const result = { directories: sent.directories, files: sent.files.slice() };
+		result.files.push(['out', binary]);
+		const changes = projectChanges(base, sent, result);
+		assert.deepStrictEqual(changes.added, ['out']);
+		locked = true;
+		await assert.rejects(provider.applyRun(base, changes, () => true), { code: 'conflict' });
+		locked = false;
+		let clean = true;
+		await assert.rejects(provider.applyRun(base, changes, () => {
+			const before = clean;
+			clean = false;
+			return before;
+		}), { code: 'conflict' });
+		assert.strictEqual((await store.open(id)).revision, base.revision);
+		await provider.applyRun(base, changes, () => true);
+		assert.deepStrictEqual(await provider.readFile(projectURI(id, 'out')), binary);
+		assert.deepStrictEqual(await provider.readFile(projectURI(id, 'src/bytes.bin')), binary);
+		await assert.rejects(provider.applyRun(base, changes, () => true), { code: 'conflict' });
+	});
+
+	test('hostile project trees and forged or out-of-order results fail closed', async () => {
+		await provider.writeFile(projectURI(id, 'main.py'), binary, write);
+		const sent = selectProject(provider.project!, 'main.py', []);
+		const tree = { directories: [], files: sent.files };
+		for (const files of [[['../x', binary]], [['x', binary], ['X', binary]], [['x', binary.subarray(1)]], [['x', 'text']], [['x', new Uint8Array(16777217)]]]) {
+			assert.throws(() => validateTree({ ...tree, files }));
+		}
+		const message = { version: 2, run: 'id', sequence: 1, type: 'result', revision: sent.revision, tree };
+		const receive = createPythonReceiver('id');
+		assert.throws(() => receiveProject(message, sent, [], receive));
+		receive({ version: 1, run: 'id', sequence: 0, type: 'ready', text: '' });
+		for (const patch of [{ run: 'other' }, { version: 3 }, { sequence: 4 }, { revision: 'other' }, { extra: 1 }]) {
+			assert.throws(() => receiveProject({ ...message, ...patch }, sent, [], receive));
+		}
+		assert.deepStrictEqual(receiveProject(message, sent, [], receive), tree);
+		assert.throws(() => receiveProject(message, sent, [], receive));
 	});
 
 	test('imports inferred parent folders and preserves private data from a newer revision', async () => {

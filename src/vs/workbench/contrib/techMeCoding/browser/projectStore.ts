@@ -282,14 +282,14 @@ export class ProjectStore {
 		return this.open(id);
 	}
 
-	async save(base: ProjectSnapshot, contents: ProjectContents, signal?: AbortSignal): Promise<string> {
+	async save(base: ProjectSnapshot, contents: ProjectContents, signal?: AbortSignal, guard?: () => boolean): Promise<string> {
 		if (base.recovered) {
 			throw new ProjectError('corrupt');
 		}
-		return this.publish(base.id, base, contents, signal);
+		return this.publish(base.id, base, contents, signal, guard);
 	}
 
-	private async publish(id: string, base: ProjectSnapshot | undefined, contents: ProjectContents, signal?: AbortSignal): Promise<string> {
+	private async publish(id: string, base: ProjectSnapshot | undefined, contents: ProjectContents, signal?: AbortSignal, guard?: () => boolean): Promise<string> {
 		const range = projectRange(id);
 		const { current, blobs } = await prepare(id, contents);
 		signal?.throwIfAborted();
@@ -319,6 +319,10 @@ export class ProjectStore {
 				keys.onsuccess = () => {
 					if (signal?.aborted) {
 						fail(new DOMException('Cancelled', 'AbortError'));
+						return;
+					}
+					if (guard && !guard()) {
+						fail(new ProjectError('conflict'));
 						return;
 					}
 					for (const key of keys.result) {

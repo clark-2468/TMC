@@ -9,6 +9,7 @@ import { Disposable } from '../../../../base/common/lifecycle.js';
 import { URI } from '../../../../base/common/uri.js';
 import { localize } from '../../../../nls.js';
 import { FileChangeType, FileSystemProviderCapabilities, FileSystemProviderErrorCode, FileType, IFileChange, IFileDeleteOptions, IFileSystemProviderWithFileReadWriteCapability, IFileWriteOptions, IStat, createFileSystemProviderError } from '../../../../platform/files/common/files.js';
+import type { ProjectChanges } from './projectRun.js';
 import { ProjectContents, ProjectError, ProjectSnapshot, ProjectStore, sameFiles } from './projectStore.js';
 
 export const projectScheme = 'tmc-project';
@@ -115,7 +116,32 @@ export class ProjectFiles extends Disposable implements IFileSystemProviderWithF
 		return bytes.slice();
 	}
 
-	private edit(resource: URI, change: (tree: Tree, path: string) => void): Promise<void> {
+	async assertCurrent(base: ProjectSnapshot): Promise<void> {
+		const latest = await this.store.open(base.id);
+		if (latest.recovered || latest.revision !== base.revision || this.current !== base) {
+			throw new ProjectError('conflict');
+		}
+	}
+
+	applyRun(base: ProjectSnapshot, changes: ProjectChanges, clean: () => boolean): Promise<void> {
+		const affected = [...changes.added, ...changes.modified, ...changes.removed].map(path => projectURI(base.id, path.replace(/\/$/, '')));
+		const guard = () => this.current === base && clean() && !affected.some(resource => this.busy(resource));
+		return this.edit(projectURI(base.id), tree => {
+			if (!guard()) {
+				throw new ProjectError('conflict');
+			}
+			tree.files.clear();
+			tree.directories.clear();
+			for (const [path, bytes] of changes.files) {
+				tree.files.set(path, bytes);
+			}
+			for (const path of changes.directories) {
+				tree.directories.add(path);
+			}
+		}, guard);
+	}
+
+	private edit(resource: URI, change: (tree: Tree, path: string) => void, guard?: () => boolean): Promise<void> {
 		return this.queue.queue(async () => {
 			const [base, path] = this.resolve(resource);
 			const files = new Map(base.files);
@@ -145,11 +171,11 @@ export class ProjectFiles extends Disposable implements IFileSystemProviderWithF
 			}
 			const latest = await this.store.open(base.id);
 			// A lesson-only save may have advanced the revision. Never replace newer file bytes.
-			if (latest.recovered || (latest.revision !== base.revision && !sameFiles(base, latest))) {
+			if (latest.recovered || (latest.revision !== base.revision && (guard || !sameFiles(base, latest)))) {
 				throw new ProjectError('conflict');
 			}
 			const next = { ...latest, files, directories: [...directories] };
-			const revision = await this.store.save(latest, next);
+			const revision = await this.store.save(latest, next, undefined, guard);
 			this.current = { ...next, revision };
 			this.clock = Math.max(Date.now(), this.clock + 1);
 			for (const item of changes) {

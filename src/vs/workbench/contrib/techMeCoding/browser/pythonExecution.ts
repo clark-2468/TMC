@@ -21,6 +21,7 @@ import { IEditorService, SIDE_GROUP } from '../../../services/editor/common/edit
 import { IBrowserWorkbenchEnvironmentService } from '../../../services/environment/browser/environmentService.js';
 import { IStatusbarEntryAccessor, IStatusbarService, StatusbarAlignment } from '../../../services/statusbar/browser/statusbar.js';
 import { approvedRunner, createPythonSession, IPythonSnapshot, loadPythonAssets } from './pythonSandbox.js';
+import type { RuntimeProject, RuntimeTree } from './projectRun.js';
 import { manifest } from './pythonProtocol.js';
 
 export const IPythonExecutionService = createDecorator<IPythonExecutionService>('tmcPythonExecution');
@@ -33,6 +34,7 @@ export interface IPythonExecutionService {
 	readonly onDidChange: Event<void>;
 	prepare(): void;
 	run(model: ITextModel): void;
+	runProject(project: RuntimeProject): Promise<RuntimeTree | undefined>;
 	stop(): void;
 	reset(): void;
 }
@@ -47,6 +49,7 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 	private session: ReturnType<typeof createPythonSession> | undefined;
 	private snapshot: IPythonSnapshot | undefined;
 	private entry: IStatusbarEntryAccessor | undefined;
+	private completeProject?: (result?: RuntimeTree) => void;
 	private output = '';
 	private readonly resource = URI.from({ scheme: 'tmc-python-output', path: '/' + localize('output', "Python output") });
 	status = '';
@@ -143,7 +146,7 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 					}
 					return line;
 				},
-				finish: reason => this.finish(reason)
+				finish: (reason, result) => this.finish(reason, result)
 			}));
 		} catch {
 			if (!token.isCancellationRequested) {
@@ -169,6 +172,21 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 		}
 	}
 
+	runProject(project: RuntimeProject): Promise<RuntimeTree | undefined> {
+		if (!this.enabled || this.busy) {
+			return Promise.resolve(undefined);
+		}
+		return new Promise(resolve => {
+			this.completeProject = resolve;
+			if (this.session) {
+				this.execute(project);
+			} else {
+				this.snapshot = project;
+				this.prepare();
+			}
+		});
+	}
+
 	private execute(snapshot: IPythonSnapshot): void {
 		this.busy = true;
 		this.snapshot = undefined;
@@ -183,7 +201,9 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 		this.models.getModel(this.resource)?.setValue('');
 	}
 
-	private finish(reason: 'cancelled' | 'timeout' | 'done' | 'error' | 'limit' | 'failed'): void {
+	private finish(reason: 'cancelled' | 'timeout' | 'done' | 'error' | 'limit' | 'failed', result?: RuntimeTree): void {
+		this.completeProject?.(reason === 'done' ? result : undefined);
+		this.completeProject = undefined;
 		this.current.clear();
 		this.session = undefined;
 		this.snapshot = undefined;

@@ -3,6 +3,79 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import type { RuntimeProject, RuntimeTree } from '../../src/vs/workbench/contrib/techMeCoding/browser/projectRun.ts';
+
+interface FileSystem {
+	mkdir(path: string): void;
+	chdir(path: string): void;
+	readdir(path: string): string[];
+	lstat(path: string): { mode: number; size: number };
+	isDir(mode: number): boolean;
+	isFile(mode: number): boolean;
+	readFile(path: string): Uint8Array;
+	writeFile(path: string, data: Uint8Array): void;
+}
+
+function mountProject(fs: FileSystem, request: RuntimeProject) {
+	const check = (path: string) => {
+		if (typeof path !== 'string' || path.length > 512 || path.includes('\\') || path.includes('\0') || path.split('/').some(part => !part || part === '.' || part === '..')) {
+			throw new Error('Invalid project path');
+		}
+	};
+	if (typeof request.revision !== 'string' || !/^[a-f0-9]{64}$/.test(request.revision) ||
+		!Array.isArray(request.directories) || !Array.isArray(request.files) || request.directories.length + request.files.length > 1024) {
+		throw new Error('Invalid project');
+	}
+	check(request.entry);
+	fs.mkdir('/project');
+	let total = 0;
+	for (const path of request.directories) {
+		check(path);
+		fs.mkdir('/project/' + path);
+	}
+	for (const [path, bytes] of request.files) {
+		check(path);
+		if (!(bytes instanceof Uint8Array) || (total += bytes.length) > 16777216) {
+			throw new Error('Invalid project data');
+		}
+		fs.writeFile('/project/' + path, bytes);
+	}
+	fs.chdir('/project');
+	const source = new TextDecoder('utf-8', { fatal: true }).decode(fs.readFile('/project/' + request.entry));
+	if (!request.entry.endsWith('.py') || source.length > 65536) {
+		throw new Error('Expected a UTF-8 Python entry of at most 65,536 characters');
+	}
+	return source;
+}
+
+function collectProject(fs: FileSystem): RuntimeTree {
+	const tree: RuntimeTree = { files: [], directories: [] };
+	let total = 0;
+	function visit(path: string, depth: number) {
+		const absolute = path ? '/project/' + path : '/project';
+		const { mode, size } = fs.lstat(absolute);
+		if (depth > 32 || path.length > 512 || tree.files.length + tree.directories.length >= 1024) {
+			throw new Error('Project limit exceeded');
+		}
+		if (fs.isDir(mode)) {
+			if (path) {
+				tree.directories.push(path);
+			}
+			for (const child of fs.readdir(absolute)) {
+				if (child !== '.' && child !== '..') {
+					visit(path ? path + '/' + child : child, depth + 1);
+				}
+			}
+		} else if (path && fs.isFile(mode) && (total += size) <= 16777216) {
+			tree.files.push([path, new Uint8Array(fs.readFile(absolute))]);
+		} else {
+			throw new Error('Unsupported project entry or size');
+		}
+	}
+	visit('', 0);
+	return tree;
+}
+
 declare const trustedTypes: { createPolicy(name: string, rules: object): unknown };
 
 async function probe(app: string, runtime: string) {
@@ -162,6 +235,7 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 					return;
 				}
 				let source: string;
+				let project: RuntimeProject | undefined;
 				let filename = 'lesson.py';
 				if (fixtures) {
 					if (!Object.hasOwn(fixtures, fixture)) {
@@ -169,25 +243,40 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 					}
 					source = fixtures[fixture];
 				} else {
-					const request = await new Promise<{ source: string; name: string }>((resolve, reject) => {
+					const request = await new Promise<RuntimeProject | { source: string; name: string; version?: undefined }>((resolve, reject) => {
 						port.onmessage = ({ data, ports }) => {
 							port.onmessage = null;
-							if (data?.run !== run || ports.length || Object.keys(data).length !== 3 || typeof data.source !== 'string' || data.source.length > 65536 || typeof data.name !== 'string' || !/^[a-zA-Z0-9_-]{1,96}\.py$/.test(data.name)) {
+							if (data?.run === run && !ports.length && data.version === 2 && Object.keys(data).length === 6) {
+								resolve(data);
+							} else if (data?.run !== run || ports.length || Object.keys(data).length !== 3 || typeof data.source !== 'string' || data.source.length > 65536 || typeof data.name !== 'string' || !/^[a-zA-Z0-9_-]{1,96}\.py$/.test(data.name)) {
 								reject(new Error('Invalid snapshot'));
 							} else {
 								resolve(data);
 							}
 						};
 					});
-					source = request.source;
-					filename = request.name;
+					if (request.version === 2) {
+						project = request;
+						source = mountProject(python.FS, project);
+						filename = '/project/' + project.entry;
+						consoleGlobals.set('scriptDir', filename.slice(0, filename.lastIndexOf('/')));
+						python.runPython('sys.dont_write_bytecode = True; sys.path[:0] = [scriptDir, "/project"]', { globals: consoleGlobals });
+					} else {
+						source = request.source;
+						filename = request.name;
+					}
 				}
 				python.globals.set('__file__', filename);
 				consoleGlobals.set('filename', filename);
 				python.runPython('sys.argv = [filename]', { globals: consoleGlobals });
 				await python.runPythonAsync(source, { filename });
 				python.runPython('sys.stdout.flush(); sys.stderr.flush()', { globals: consoleGlobals });
-				send('done');
+				if (project) {
+					const tree = collectProject(python.FS);
+					port.postMessage({ version: 2, run, sequence: sequence++, type: 'result', revision: project.revision, tree });
+				} else {
+					send('done');
+				}
 			} catch (error) {
 				send('stderr', String(error).slice(-1024));
 				send('error');
@@ -197,5 +286,5 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 }
 
 export function workerSource(fixtures?: Record<string, string>) {
-	return `${fixtures ? probe : ''}\n(${start})(${JSON.stringify(fixtures)})`;
+	return `${fixtures ? probe : ''}\n${mountProject}\n${collectProject}\n(${start})(${JSON.stringify(fixtures)})`;
 }
