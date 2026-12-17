@@ -4,9 +4,9 @@
 
 **Decision 04 approved for gated hosts only.** The initial synthetic experiment at `8d8fa658c65` preceded workbench integration. Evidence is limited to Linux Chromium 156.0.8078.79. There is no deployed origin, user content, server execution, account or shared secret. Recheck containment before widening the audience, adding packages or connecting persistence.
 
-## Phase 3B project boundary
+## Phase 3B and 3C project boundary
 
-The [project provider](web-project-files.md) mounts one browser project in the application. Files remain data, including imported Python, workspace configuration and unfinished lesson JSON. Learning Mode validates a lesson before displaying it. Opening a project grants no access to the execution site. No directory handles, database keys, file bytes or lesson progress are added to the worker protocol. The explicit single-source Run action remains unchanged. Reassess authority and hostile return data before adding the separately authorised Phase 3C snapshot protocol.
+The [project provider](web-project-files.md) mounts one browser project in the application. Files remain data, including imported Python, workspace configuration and unfinished lesson JSON. Learning Mode validates a lesson before displaying it. Opening a project grants no access to the execution site. The single-source Run action remains unchanged. [Run Project](web-project-python.md) sends a saved entry plus selected project files after explicit approval. The host withholds handles, project IDs and private progress. Version 2 replies are restricted to that run and revision. Treat every return as hostile, require user review and protect dirty, open and newer files at commit. Do not enable the new action outside an approved host.
 
 ## Trust boundaries
 
