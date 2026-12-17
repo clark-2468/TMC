@@ -135,3 +135,7 @@ node scripts/test-tmc-web.mts --sources --python
 ```
 
 See [Explorer, recovery and ZIP tests](web-project-files.md) for scope. Before release repeat the workbench scenarios against the integrated minified package, update the asset inventory, sample cold and warm loads and measure storage and memory costs.
+
+## Phase 3D scientific assets
+
+The staging command and the opt-in workbench test now include all [21 pinned wheels](web-scientific-python.md). Staging downloads the exact archives from the Pyodide distribution and two PyPI release URLs. To reuse verified local inputs set TMC_PYODIDE to the directory of the five runtime files and TMC_WHEELS to the directory containing the wheels. Both paths are optional and all digests are still verified. Never serve a local cache directory. Stage to a new location and keep both generated trees private. The learner application fetches only selected dependencies on demand from the configured application site. Re-stage the execution page and its matching CSP hash with every worker change.
