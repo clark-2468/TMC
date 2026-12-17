@@ -156,6 +156,14 @@ export function start(fixtures?: Record<string, string>) {
 						sha256: key === 'openpyxl' ? '5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2' : '7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa'
 					};
 				}
+				if (key === 'pillow') {
+					// Official Pyodide recipes 314-20261209, same ABI, replacing the vulnerable bundled pin.
+					lock.packages.pillow = {
+						...lock.packages.pillow, version: '13.0.0',
+						file_name: 'pillow-13.0.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl',
+						sha256: '1db12e46ff0c7df27a97621f7064a111ae15af3831e8a838f75b9c161bbb1443'
+					};
+				}
 				if (lock.packages[key]?.file_name !== name) {
 					throw new Error('Unknown wheel');
 				}

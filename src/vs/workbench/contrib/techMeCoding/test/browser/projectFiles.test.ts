@@ -168,7 +168,8 @@ suite('TMC project archive', () => {
 		assert.deepStrictEqual(resolveWheels(['openpyxl']), ['openpyxl', 'et-xmlfile']);
 		const all = resolveWheels(libraries);
 		assert.strictEqual(all.length, 21);
-		assert.strictEqual(all.reduce((sum, key) => sum + wheels[key].size, 0), 41008108);
+		assert.strictEqual(wheels.pillow.version, '13.0.0');
+		assert.strictEqual(all.reduce((sum, key) => sum + wheels[key].size, 0), 41027878);
 		assert.ok(all.every(key => wheels[key].size < 25 * 1024 * 1024 && /^[a-f0-9]{64}$/.test(wheels[key].hash)));
 		for (const name of ['micropip', '../numpy', '__proto__', 'https://example.invalid/a.whl']) {
 			assert.throws(() => resolveWheels([name]));

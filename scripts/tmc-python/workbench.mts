@@ -164,6 +164,8 @@ async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
 			'from sklearn.linear_model import LinearRegression',
 			'from openpyxl import load_workbook',
 			'import matplotlib.pyplot as plt',
+			'import PIL',
+			'assert PIL.__version__ == "13.0.0"',
 			'from pathlib import Path',
 			'assert not Path("private.txt").exists()',
 			'data = pd.read_csv("data.csv").dropna()',

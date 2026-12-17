@@ -12,6 +12,42 @@ import { manifest } from '../../src/vs/workbench/contrib/techMeCoding/browser/py
 import { libraries, resolveWheels, wheels } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonPackages.ts';
 export { manifest };
 
+// Build-time only. Verify the upstream release before parsing. Never serve or extract the archive.
+async function patchedPillow(): Promise<Buffer> {
+	const url = 'https://github.com/pyodide/pyodide-recipes/releases/download/314-20261209/packages.tar.gz';
+	const signal = AbortSignal.timeout(180000);
+	const release = await fetch(url, { redirect: 'manual', credentials: 'omit', signal });
+	const location = new URL(release.headers.get('location') ?? url);
+	if (location.origin !== 'https://release-assets.githubusercontent.com') {
+		throw new Error('Unexpected Pyodide recipe host');
+	}
+	const response = await fetch(location, { redirect: 'error', credentials: 'omit', signal });
+	if (!response.ok || !response.body) {
+		throw new Error('Pyodide recipes unavailable');
+	}
+	const archive = Buffer.alloc(310596029);
+	let offset = 0;
+	const reader = response.body.getReader();
+	while (true) {
+		const { value, done } = await reader.read();
+		if (done) {
+			break;
+		}
+		archive.set(value, offset);
+		offset += value.length;
+	}
+	if (offset !== archive.length || createHash('sha256').update(archive).digest('hex') !== '99726b6c78e580d56dbec62a8cecbd9bbe7baae01b40d473ea77ffb3f7d462e3') {
+		throw new Error('Invalid recipe release');
+	}
+	const chunks: Buffer[] = [];
+	list({ sync: true, onReadEntry(entry) {
+		if (entry.type === 'File' && entry.path === './' + wheels.pillow.file && entry.size === wheels.pillow.size) {
+			entry.on('data', chunk => chunks.push(Buffer.from(chunk)));
+		}
+	} }).end(archive);
+	return Buffer.concat(chunks);
+}
+
 export async function loadAssets(scientific = false) {
 	const files = new Map<string, Buffer>();
 	if (process.env.TMC_PYODIDE) {
@@ -45,13 +81,15 @@ export async function loadAssets(scientific = false) {
 		for (const name of resolveWheels(libraries)) {
 			const wheel = wheels[name];
 			const pin = lock.packages[name];
-			if (!wheel.url && (pin?.sha256 !== wheel.hash || pin.file_name !== wheel.file || pin.version !== wheel.version ||
+			if (name !== 'pillow' && !wheel.url && (pin?.sha256 !== wheel.hash || pin.file_name !== wheel.file || pin.version !== wheel.version ||
 				JSON.stringify(pin.depends) !== JSON.stringify(wheel.requires))) {
 				throw new Error('Wheel differs from runtime lock ' + name);
 			}
 			let bytes: Buffer;
 			if (process.env.TMC_WHEELS) {
 				bytes = await readFile(join(process.env.TMC_WHEELS, wheel.file));
+			} else if (name === 'pillow') {
+				bytes = await patchedPillow();
 			} else {
 				const url = wheel.url ?? 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/' + wheel.file;
 				const response = await fetch(url, { redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(60000) });
