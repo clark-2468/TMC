@@ -18,7 +18,7 @@ function normaliseAnswer(value: string): string {
 	return value.replace(/\r\n|\r/g, '\n').trim();
 }
 
-export function renderLessonExercise(parent: HTMLElement, exercise: LessonExercise, state: LessonExerciseState, store: DisposableStore): void {
+export function renderLessonExercise(parent: HTMLElement, exercise: LessonExercise, state: LessonExerciseState, store: DisposableStore, changed: () => void): void {
 	const form = dom.append(parent, dom.$<HTMLFormElement>('form.tmc-exercise'));
 	dom.append(form, dom.$('h3', undefined, localize('lessonExercise', "Exercise")));
 	const label = dom.append(form, dom.$('label.tmc-text', undefined, exercise.prompt));
@@ -32,7 +32,12 @@ export function renderLessonExercise(parent: HTMLElement, exercise: LessonExerci
 		hint.open = state.hintOpen;
 		dom.append(hint, dom.$('summary', undefined, localize('exerciseHint', "Hint")));
 		dom.append(hint, dom.$('p.tmc-text', undefined, exercise.hint));
-		store.add(dom.addDisposableListener(hint, 'toggle', () => { state.hintOpen = hint.open; }));
+		store.add(dom.addDisposableListener(hint, 'toggle', () => {
+			if (state.hintOpen !== hint.open) {
+				state.hintOpen = hint.open;
+				changed();
+			}
+		}));
 	}
 
 	const update = () => {
@@ -49,11 +54,13 @@ export function renderLessonExercise(parent: HTMLElement, exercise: LessonExerci
 	store.add(dom.addDisposableListener(answer, 'input', () => {
 		state.answer = answer.value;
 		state.checked = false;
+		changed();
 		update();
 	}));
 	store.add(dom.addDisposableListener(form, 'submit', event => {
 		event.preventDefault();
 		state.checked = !check.disabled;
+		changed();
 		update();
 	}));
 	update();

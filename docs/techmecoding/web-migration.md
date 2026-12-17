@@ -29,9 +29,15 @@ Keep feature PRs based on and targeted at `web-migration`. Before each task insp
 | --- | --- | --- |
 | 01 · Reuse Code - OSS and v1 | Directed | Keep the common contribution, editor models, Explorer, file service, accessible controls and parser. No new UI framework or schema fork. |
 | 02 · Browser execution | Gated integration approved | Prefer pinned Pyodide in a disposable worker for standard CPython and local data. Validate import size, input, trace semantics and containment before adopting it. Do not enable untrusted code on a shared app origin. |
-| 03 · Project authority | Proposed | Use a dedicated IndexedDB project store with a versioned transactional manifest and an ephemeral runtime copy. Evaluate OPFS for large blobs only after measuring copy costs. Keep exports portable. |
+| 03 · Project authority | Approved for phased implementation | Use a dedicated IndexedDB project store with a versioned transactional manifest and an explicitly authorised, ephemeral runtime copy. Evaluate OPFS for large blobs only after measuring copy costs. Keep exports portable. |
 | 04 · Isolation and input | Approved for explicitly configured hosts only | Separate credential-free site, opaque frame, disposable classic worker, COOP/COEP, Trusted Types and JSPI. Disable on unsupported hosts. Embedding, sign-in, distribution and other engines still need validation. |
 | 05 · Distribution and AI | Deferred | Aim for static hosting. Keep AI optional. Confirm hosting, provider identity, data retention and funding separately. A public deployment, domain purchase, paid usage, server execution or merge to main needs explicit approval. |
+
+## Phase 3 decisions
+
+The owner accepted the Phase 2 results and approved the four decisions in the [original implementation plan](https://github.com/clark-2468/TMC/blob/2232559a09cda4297a186446628b7b3bed6c4bf7/docs/techmecoding/web-phase-3-plan.md). This supersedes its initial pending status. [Phase 3A](web-project-storage.md) introduces transactional storage and opt-in lesson autosave. Next integrate Explorer and import/export, then isolated project execution, verified packages and bounded PNG figures, then full validation. The current code grants Python no project access.
+
+Ordinary saves should proceed without repeated prompts. Require explicit authority for the runtime snapshot and confirmation for destructive changes, conflicts or overwriting unsaved work. Retain independent site isolation and use trusted, pinned on-demand assets. Keep unrelated dependency upgrades separate. Phase 4, public hosting, paid infrastructure and integration into main remain unapproved.
 
 ## Proposed integration
 

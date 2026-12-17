@@ -4,8 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as dom from '../../../../base/browser/dom.js';
+import { mainWindow } from '../../../../base/browser/window.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { DisposableStore } from '../../../../base/common/lifecycle.js';
+import { isWeb } from '../../../../base/common/platform.js';
 import { URI } from '../../../../base/common/uri.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
 import { CodeEditorWidget } from '../../../../editor/browser/widget/codeEditor/codeEditorWidget.js';
@@ -15,6 +17,7 @@ import { IModelService } from '../../../../editor/common/services/model.js';
 import { localize } from '../../../../nls.js';
 import { IEditorOptions } from '../../../../platform/editor/common/editor.js';
 import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
+import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
 import { IStorageService } from '../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.js';
 import { IThemeService } from '../../../../platform/theme/common/themeService.js';
@@ -25,6 +28,7 @@ import { IEditorGroup } from '../../../services/editor/common/editorGroupsServic
 import { IEditorService, SIDE_GROUP } from '../../../services/editor/common/editorService.js';
 import { Lesson } from './lesson.js';
 import { LessonExerciseState, renderLessonExercise } from './lessonExercise.js';
+import { LessonProject, projectFailure } from './lessonProject.js';
 import { renderLessonTrace } from './lessonTrace.js';
 import { LessonTutor } from './lessonTutor.js';
 import { IPythonExecutionService } from './pythonExecution.js';
@@ -40,12 +44,73 @@ export class LessonEditorInput extends EditorInput {
 	private readonly draftId = generateUuid();
 	private readonly drafts = new Map<number, ITextModel>();
 
-	constructor(readonly lesson: Lesson, readonly recordedTrace = false) {
+	private initialDrafts: (string | null)[] = [];
+	private pending?: Promise<void>;
+	readonly project: LessonProject | undefined;
+
+	constructor(private content: Lesson | string, readonly recordedTrace = false) {
 		super();
+		if (isWeb && !recordedTrace) {
+			this.project = this._register(new LessonProject(() => ({
+				format: 1,
+				lesson: this.lesson,
+				step: this.stepIndex,
+				drafts: this.lesson.steps.map((_, index) => this.drafts.get(index)?.getValue() ?? this.initialDrafts[index] ?? null),
+				exercises: this.lesson.steps.map((_, index) => this.exercises.get(index) ?? null)
+			})));
+			let dirty = false;
+			this._register(this.project.onDidChange(() => {
+				if (dirty !== this.isDirty()) {
+					dirty = this.isDirty();
+					this._onDidChangeDirty.fire();
+				}
+			}));
+			this._register(dom.addDisposableListener(mainWindow.document, 'visibilitychange', () => {
+				if (mainWindow.document.hidden && this.project?.dirty) {
+					void this.project.flush();
+				}
+			}));
+		}
+	}
+
+	get projectId(): string | undefined {
+		return typeof this.content === 'string' ? this.content : this.project?.id;
+	}
+
+	get lesson(): Lesson {
+		if (typeof this.content === 'string') {
+			throw new Error('Lesson has not loaded');
+		}
+		return this.content;
+	}
+
+	async loadProject(): Promise<void> {
+		if (typeof this.content === 'string' && this.project) {
+			this.pending ??= this.project.restore(this.content).then(progress => {
+				this.content = progress.lesson;
+				this.stepIndex = progress.step;
+				this.initialDrafts = progress.drafts;
+				progress.exercises.forEach((state, index) => {
+					if (state) {
+						this.exercises.set(index, state);
+					}
+				});
+				this._onDidChangeLabel.fire();
+			}).finally(() => this.pending = undefined);
+			await this.pending;
+		}
 	}
 
 	override getName(): string {
-		return this.lesson.title;
+		return typeof this.content === 'string' ? localize('loadingLesson', "Browser lesson") : this.content.title;
+	}
+
+	override isDirty(): boolean {
+		return this.project?.dirty ?? false;
+	}
+
+	override async save(): Promise<LessonEditorInput | undefined> {
+		return await this.project?.flush() ? this : undefined;
 	}
 
 	getDraft(index: number, modelService: IModelService, languageService: ILanguageService): ITextModel {
@@ -53,8 +118,11 @@ export class LessonEditorInput extends EditorInput {
 		if (!draft) {
 			// Keep these lesson-owned models out of the workbench's in-memory document resolver.
 			const resource = URI.from({ scheme: 'tmc-lesson-draft', path: `/${this.draftId}/step-${index + 1}.py` });
-			draft = this._register(modelService.createModel(this.lesson.steps[index].code ?? '', languageService.createById('python'), resource, true));
+			draft = this._register(modelService.createModel(this.initialDrafts[index] ?? this.lesson.steps[index].code ?? '', languageService.createById('python'), resource, true));
 			this.drafts.set(index, draft);
+			if (this.project) {
+				this._register(draft.onDidChangeContent(() => this.project?.edit()));
+			}
 		}
 		return draft;
 	}
@@ -77,6 +145,7 @@ export class LessonEditor extends EditorPane {
 		@IModelService private readonly modelService: IModelService,
 		@ILanguageService private readonly languageService: ILanguageService,
 		@IEditorService private readonly editorService: IEditorService,
+		@IQuickInputService private readonly prompts: IQuickInputService,
 		@IPythonExecutionService private readonly execution: IPythonExecutionService,
 	) {
 		super(LessonEditor.ID, group, telemetryService, themeService, storageService);
@@ -89,7 +158,17 @@ export class LessonEditor extends EditorPane {
 
 	override async setInput(input: LessonEditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken): Promise<void> {
 		await super.setInput(input, options, context, token);
-		if (!token.isCancellationRequested) {
+		try {
+			await input.loadProject();
+		} catch (error) {
+			if (!token.isCancellationRequested && this.input === input) {
+				this.controls.clear();
+				dom.clearNode(this.root);
+				dom.append(this.root, dom.$('p', { role: 'alert' }, projectFailure(error)));
+			}
+			return;
+		}
+		if (!token.isCancellationRequested && this.input === input) {
 			this.render(input);
 		}
 	}
@@ -123,6 +202,7 @@ export class LessonEditor extends EditorPane {
 		const nav = dom.append(this.root, dom.$('nav.tmc-navigation', { 'aria-label': localize('lessonNavigation', "Lesson navigation") }));
 		const goTo = (index: number) => {
 			input.stepIndex = index;
+			input.project?.edit(true);
 			this.render(input, true);
 		};
 		const previous = dom.append(nav, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('previousStep', "Previous step")));
@@ -158,7 +238,7 @@ export class LessonEditor extends EditorPane {
 		if (step.exercise) {
 			const state = input.exercises.get(stepIndex) ?? { answer: '', checked: false, hintOpen: false };
 			input.exercises.set(stepIndex, state);
-			renderLessonExercise(instructions, step.exercise, state, this.controls);
+			renderLessonExercise(instructions, step.exercise, state, this.controls, () => input.project?.edit());
 		}
 		if (step.animation && step.code) {
 			renderLessonTrace(instructions, step.code, step.animation.frames, this.controls, input.recordedTrace);
@@ -167,7 +247,31 @@ export class LessonEditor extends EditorPane {
 		const code = dom.append(columns, dom.$('section'));
 		const codeLabel = localize('pythonDraft', "Python draft");
 		dom.append(code, dom.$('h2', undefined, codeLabel));
-		dom.append(code, dom.$('p', undefined, localize('draftLifetime', "Drafts are kept while this lesson tab is open. Open the draft in a Python editor to save a copy.")));
+		const project = input.project;
+		if (project) {
+			const bar = dom.append(code, dom.$('.tmc-navigation'));
+			const status = dom.append(bar, dom.$('span', { role: 'status' }));
+			const save = dom.append(bar, dom.$<HTMLButtonElement>('button', { type: 'button' }));
+			const refresh = () => {
+				status.textContent = project.status;
+				save.disabled = project.busy;
+				save.textContent = project.id ? localize('copyLesson', "Save Project Copy") : localize('keepLesson', "Save Browser Project");
+			};
+			refresh();
+			this.controls.add(project.onDidChange(refresh));
+			this.controls.add(dom.addDisposableListener(save, 'click', async () => {
+				const name = await this.prompts.input({
+					value: lesson.title.slice(0, 120),
+					prompt: localize('nameProject', "Name this project. Drafts and answers autosave on this site. Clearing browser data or eviction can erase them. Keep a backup."),
+					validateInput: async value => value.trim() && value.length <= 120 ? undefined : localize('badProjectName', "Enter a name of up to 120 characters.")
+				});
+				if (name?.trim() && !input.isDisposed()) {
+					await project.flush(name.trim());
+				}
+			}));
+		} else {
+			dom.append(code, dom.$('p', undefined, localize('draftLifetime', "Drafts are kept while this lesson tab is open. Open the draft in a Python editor to save a copy.")));
+		}
 		const container = dom.append(code, dom.$('.tmc-code'));
 		const editor = this.controls.add(this.instantiationService.createInstance(CodeEditorWidget, container, {
 			ariaLabel: codeLabel,
@@ -184,7 +288,7 @@ export class LessonEditor extends EditorPane {
 			const run = dom.append(actions, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('runDraft', "Run")));
 			const stop = dom.append(actions, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('stopDraft', "Stop")));
 			const reset = dom.append(actions, dom.$('button', { type: 'button' }, localize('resetRuntime', "Reset Python")));
-			const status = dom.append(actions, dom.$('span', { role: 'status' }));
+			const status = dom.append(actions, dom.$('span', { role: 'status', 'aria-label': localize('pythonStatus', "Python runtime status") }));
 			const refresh = () => {
 				run.disabled = this.execution.busy;
 				stop.disabled = !this.execution.busy;
