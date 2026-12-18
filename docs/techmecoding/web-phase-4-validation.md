@@ -67,7 +67,7 @@ Each branch targets `web-migration`. Review and integrate the changes in order. 
 | [#31](https://github.com/clark-2468/TMC/pull/31) · `web/trace-playback` | `be5811013ced671b82222bf2d7f5ef119d0a69b7` | `25db2aeb9a0d04d9394aa4f4d20d4d2c9772af4f` | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50266811274) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50266811246) |
 | [#32](https://github.com/clark-2468/TMC/pull/32) · `web/trace-projects` | `b9a4a067f18e7b8f7172a3d0955a002b033adfee` | `d1111ea2cc1f562d09a0bf751e5ffae35e56cec3` | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50268327266) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50268327304) |
 
-The cumulative executable and harness checkpoint is `aa715210d76a9b45e0260209edf140b37fcac6e5`, tree `d4d3580479ce2e7c297e6d132f8bd83ec72053ac`. The later documentation commit adds the evidence and the Phase 5 assessment.
+The cumulative executable and harness checkpoint on `web/trace-parity` is `aa715210d76a9b45e0260209edf140b37fcac6e5`, tree `d4d3580479ce2e7c297e6d132f8bd83ec72053ac`. Subsequent documentation commits add the evidence and the Phase 5 assessment. Review it after #30–#32.
 
 ### Educational and compatibility evidence
 
@@ -102,6 +102,16 @@ The warm recording median added 57 ms after preparation. End-to-end times varied
 The application renderer's collected JavaScript heap measured 608,964 bytes before the samples and 835,864 after seven runs. This delta includes retained application state and excludes separate worker and Wasm heaps. Sampled Chromium process-tree proportional memory peaked at 802,575 KiB in this harness and 1,752,957 KiB in the full source workbench suite. Neither number is an allocation ceiling. The source workbench processed 39 sequential seek actions in a median 0.125 ms and maximum 0.645 ms of synchronous handler and rendering work, excluding paint and physical input delay.
 
 The source scientific recording took 14,323 ms to reach running and 29,479 ms overall. The subsequent ordinary run took 14,396 and 28,150 ms, with the same 23,906-byte PNG export. These are single samples with picker automation and different cache states.
+
+### Minified package and size
+
+The minified build passed in 4.43 minutes with 13 bundles and six post-processed JavaScript syntax checks. The workbench bundle embeds the tested executable checkpoint `aa715210d76a9b45e0260209edf140b37fcac6e5`. The build contains 2,323 files and 240,245,631 bytes. Including the separately staged runtime and runner, there are 2,351 files and 294,834,990 bytes. The local byte and SHA-256 inventory has digest `a31e5c480c805e5edfbc4e6944ef82ad3accb4ac1dee3802fc203133f93c723b`.
+
+The largest individual asset is the Sessions bundle at 25,159,994 bytes, leaving 1,054,406 bytes below the provisional 25 MiB ceiling. The workbench bundle is 25,155,369 bytes and the largest wheel is SciPy at 14,029,750 bytes. This verifies the asset size limit on the local package. Hosting, production response headers, compressed transfers and deployment remain separate decisions.
+
+The opted-in packaged Chromium suite passed the published exercise recordings, cancellation, recovery, selected file execution, reviewed write-back, failed-execution rollback, nested and circular imports and the seven-library recordings. The recorded and ordinary scientific jobs took 29,858 and 27,477 ms including the picker. Each exported a 23,906-byte PNG. Chromium's peak sampled process-tree proportional memory was 1,415,249 KiB. The unconfigured package passed all five lessons, rejected the unsupported version, reopened the saved draft and answer, restored exact project data from ZIP in a fresh context and exposed neither Run nor Record Execution.
+
+Client transpilation, full client type checking, all 34 selected browser unit tests, all 66 Node build regression tests, build tooling types, strict harness types and targeted lint passed. The first full client type check reached the workspace memory limit when concurrent with Chromium. The serial rerun succeeded. The negative Chromium suite passed its isolation, integrity, message rejection, input, cancellation, output limit, timeout and recovery assertions.
 
 ### Reproduce and complete integration
 
