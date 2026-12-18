@@ -21,13 +21,13 @@ On read, verify the manifest, project identity, paths, sizes and hashes. If the 
 
 ## Security and limits
 
-- The app owns the store. Neither the opaque execution frame nor Python receives a project capability, storage handle or extra data. Existing explicit Run still sends a single bounded draft. Project files, package loading and write-back are future capabilities. No change to CSP, origin checks, Trusted Types, asset verification or network policy.
+- The app owns the store. Neither the opaque frame nor Python receives a storage handle or direct project access. A lesson run sends one bounded draft. [Run Project](web-project-python.md) can also send explicitly selected inputs and offer reviewed write-back. No change to CSP, origin checks, Trusted Types, asset verification or network policy.
 - File data is limited to 16 MiB in total, 1,024 combined entries, depth 32, 512 UTF-16 units per path and 255 per segment. Private lesson data has a separate 4 MiB UTF-8 limit, with at most 65,536 UTF-16 units per draft. Reject missing parents, traversal, ambiguous separators, reserved names and normalisation or case collisions. These are initial admission limits. Peak memory can exceed the stored size because copying, hashing and recovery use additional buffers.
 - No OPFS dependency, new npm dependency, package upgrade or AI integration. Data remains local to the browser origin. Other scripts with that origin's authority may access site data. Do not store secrets. A quota estimate is advisory and does not reserve space. A denied or blocked database never silently switches to another persistent store.
 
-## Test record
+## Original storage test record
 
-Use the existing frozen installation and client transpilation from the build guide. The browser workflow now runs the two suites and exercises the actual workbench.
+Use the existing frozen installation and client transpilation from the build guide. These commands cover the original storage and lesson suites. See the [combined record](web-phase-3-validation.md) for the final three-suite workflow and packaged measurements.
 
 ```bash
 pnpm run test-browser-no-install --browser chromium --run src/vs/workbench/contrib/techMeCoding/test/browser/projectStore.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/lesson.test.ts

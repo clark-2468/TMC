@@ -33,6 +33,8 @@ The worker walks ordinary files and directories, refusing links and special entr
 
 Cancellation, deadline, exception, invalid reply, blocked asset and failed transactions publish no results. A discarded result is lost. There is no staging of partial recovery data. Browser structured cloning occurs before validation. Resource limits are admission controls and deadlines, with no hard browser heap guarantee. Keep testing hostile output, many files, mixed encodings and real multi-tab races. No host filesystem access, server-side Python, native extension installation or distribution approval is implied.
 
-## Development checkpoint
+## Original Phase 3C checkpoint
+
+[Final validation](web-phase-3-validation.md#merged-branch-verification) confirmed the corrected scenario, including local imports, accepted binary changes, cancellation and assertion rollback.
 
 Branch `web/python-projects` at implementation `0148ee76565bf21337aa4b672a17b1d7ddbd7c35` above [#26](https://github.com/clark-2468/TMC/pull/26) at `fdaded650dc597cda97ed414491b2cf6ff437772`. The combined Chromium unit run passed 28 tests including forged replies, unselected collisions, stale revisions and the transaction guard. Browser assertions initially used an unsupported error matcher. The first workbench test used escaped line breaks in the synthetic programme and saw a syntax error. Check the corrected integrated scenario and branch workflow before merging. Continue with separately pinned package delivery and PNG validation, then record packaged results. Keep the dependency remediation separate and preserve manual review order.

@@ -2,15 +2,17 @@
 
 [Migration plan](web-migration.md) · [Build evidence and reproduction](web-build.md) · [Original requirements](../TMC_REQUIREMENTS.md)
 
-The baseline is the TMC web product at `05d7e24`. [Phase 2](web-python-security.md) adds an opt-in host integration on the web-migration foundation. Unconfigured hosts keep the original behaviour. **Fully supported** applies only to the named, tested operation in the baseline browser. **Partially supported** means a component exists with gaps. **Not yet implemented** means no integrated web path was found. **Browser-limited** indicates a platform restriction or dependence on optional APIs. **Requires additional investigation** marks unverified behaviour. **Requires optional backend infrastructure** applies to a particular optional service. Desktop evidence and standalone experiments do not confer web product support.
+The baseline is the TMC web product at `05d7e24`. [Phase 2](web-python-security.md) adds an opt-in host integration on the web-migration foundation. Unconfigured hosts retain local project tools with Python execution disabled. **Fully supported** applies only to the named, tested operation in the baseline browser. **Partially supported** means a component exists with gaps. **Not yet implemented** means no integrated web path was found. **Browser-limited** indicates a platform restriction or dependence on optional APIs. **Requires additional investigation** marks unverified behaviour. **Requires optional backend infrastructure** applies to a particular optional service. Desktop evidence and standalone experiments do not confer web product support.
 
 ## Integration evidence on 16 December 2026
 
-[Phase 2 validation](web-migration.md#phase-2-integration-review) covers the merged workbench at `04ef21bbd96` in Linux Chromium 156. The tested surface is one explicitly run snapshot in an opted-in host. Repeated the packaged Python and five unconfigured-host lesson scenarios. Full project storage, file exchange, packages and integrated figures are still **not yet implemented**. [Phase 3 acceptance criteria](web-phase-3-plan.md) are proposals. Keep standalone experiments separate from product coverage.
+Phase 2 validation covered the merged workbench at `04ef21bbd96` in Linux Chromium 156. It exercised an explicitly run snapshot on an opted-in host and all five packaged lesson scenarios on an unconfigured host. [Phase 2 integration review](web-migration.md#phase-2-integration-review)
 
-## Phase 3 integration candidates
+## Phase 3 integration
 
-[Combined validation](web-phase-3-validation.md) covers persistent projects, editor and ZIP recovery, selected Python files, reviewed write-back, seven scientific libraries and bounded figures on the stacked review branches. The rows below gain implementation evidence as the feature PRs reach the integration branch. No other browser engine or release environment is certified.
+[Verified at e8400400f384](web-phase-3-validation.md#merged-branch-verification) on 17 December 2026. The final tree matches the tested #28 head. The integrated evidence covers Linux Chromium, synthetic browser-local projects and an explicitly configured execution site. A fresh browser context tested portable recovery. A browser process restart and storage eviction remain distinct tests.
+
+The [education assessment](web-phase-4-readiness.md) is a proposal. Current browser playback shows supplied examples. The desktop recorder and the standalone Pyodide trace probe do not establish live web tracing.
 
 ## Learning and IDE requirements
 
@@ -31,7 +33,7 @@ The baseline is the TMC web product at `05d7e24`. [Phase 2](web-python-security.
 | §5 · Author examples versus recorded playback | Partially supported | Distinct labels, original source, seek, forward/back, play, pause and replay controls. Recorded-data reader tested separately. Verify timer, output and seek behaviour. |
 | §§5, 9 · Real browser recording, execution line, variables and changes | Not yet implemented | Port bounded CPython capture. Compare line timing, repeated lines and changed values with desktop fixtures. |
 | §5 · Calls, stack, globals, locals, conditionals, loops, returns, yields, exceptions and aliases | Not yet implemented | Desktop samples file-local frames and references. Distinguish pre-line values and returns, add explicit global scope and multi-file source mapping. |
-| §§2, 9 · Run snippet, full file, multi-file module and unit tests | Partially supported | Opted-in hosts run one Python draft or active Python text model snapshot. Selection, multi-file import and full unittest exit handling remain open. |
+| §§2, 9 · Run snippet, full file, multi-file module and unit tests | Partially supported | Opted-in hosts run one Python draft or active Python text model snapshot. Run Project imported a selected local module, parsed CSV and passed a unittest assertion. Selected snippets, test discovery and full unittest exit handling remain open. |
 | §§2, 3, 9 · Output, errors, traceback and interactive input | Partially supported | In-memory output editor, bounded streams, JSPI input and Python errors. Chromium regression coverage includes learner variables called `sys`, `ask` and `run_sync`. No source links or non-isolated fallback. |
 | §9 · Runtime progress, interrupt, stop, restart and memory limits | Partially supported | Progress, retry, Stop, deadline and fresh worker. Worker termination cannot enforce a hard memory cap. |
 | §2 · Interactive debugging | Requires additional investigation | Recorded playback cannot replace breakpoints, pause, inspect and resume. Evaluate debugger support against Pyodide. |
@@ -42,13 +44,13 @@ The baseline is the TMC web product at `05d7e24`. [Phase 2](web-python-security.
 | Requirement | Status | Evidence or acceptance test |
 | --- | --- | --- |
 | Explorer file and directory create, open, edit, rename, delete and nesting | Partially supported | [Browser Project](web-project-files.md) in Explorer uses the normal text editor. Provider tests cover subtree changes, duplicate rollback, open-editor guards and stale revisions. A separate view lists paths within a single project. |
-| Python file access and editor synchronisation | Partially supported | [Run Project](web-project-python.md) sends a saved entry and selected inputs to a disposable worker. Test imports, binary results, cancellation and conflicts. No native path or automatic write-back. |
+| Python file access and editor synchronisation | Partially supported | [Run Project](web-project-python.md) sends a saved entry and selected inputs to a disposable worker. Imports, reviewed binary write-back, cancellation, assertion rollback and stale-revision rejection passed. No native path or automatic write-back. |
 | Datasets and existing projects via selection or drop | Browser-limited | Multiple files, drag and drop, optional folder picker and ZIP. Directory entry APIs vary. Verify native folder drops, empty directories and file formats on more devices. Synthetic client-side CSV and spreadsheet processing exercised in Chromium. |
-| Individual downloads, full ZIP backup and restore | Partially supported | Chromium downloaded an edited CSV and restored exact binary bytes and an empty directory to a new project. Test fresh profiles, additional engines and independent archive tools. |
+| Individual downloads, full ZIP backup and restore | Partially supported | Chromium downloaded an edited CSV and restored exact binary bytes and an empty directory to a new project. A fresh Chromium context restored an exported backup. Test additional engines, private browsing and independent archive tools. |
 | Preferences and workspace state | Partially supported | IndexedDB workbench storage exists. Check separation of users, origins, projects and browser profiles. |
 | Autosave, progress, imports, generated outputs, refresh and reopen | Partially supported | Lesson autosave, stale-revision rejection, transaction abort and previous revision recovery tested. Project imports and CSV autosave tested. Generated binary and spreadsheet files tested. Full browser restart, private mode and eviction remain open. |
-| Scientific packages, data import, cleaning and result exports | Partially supported | [Seven verified libraries](web-scientific-python.md) in the Chromium workbench. Check other engines, cold loads, large datasets and native differences. |
-| Figures and image output | Partially supported | Matplotlib Agg, four bounded PNGs, canvas display and download. Interactive plots, descriptions and memory profiling remain open. |
+| Scientific packages, data import, cleaning and result exports | Partially supported | [Seven verified libraries](web-scientific-python.md) in the Chromium workbench. CSV cleaning, XLSX write and reopen, JSON, numerical and symbolic work and a regression prediction passed. Test other engines, large datasets and native differences. |
+| Figures and image output | Partially supported | Matplotlib Agg displayed two figures with four chart types and downloaded a PNG. Limit of four figures per run, 1 MiB and 1,600 × 1,200 per PNG. Interactive plots, accessible alternatives and decoder stress tests remain open. |
 | §§6, 11 · Tutor questions, examples, hints, feedback, exercises and trace explanations | Partially supported | Model service, question, step title and instructions, opt-in draft up to 4,000 characters. No verified web provider or automatic trace context. Test disclosure and denied requests. |
 | §§6, 7, 11 · Structured lesson generation | Partially supported | Topic consent, timeout, bounded response, parser and review editor. Test missing models, network and rate errors, malformed and interrupted output. |
 | §11 · Shared-key AI | Requires optional backend infrastructure | Only if approved. No shared secrets on the client. Edit, import, run and learn independently of this service. |
@@ -72,7 +74,11 @@ All 13 steps use the version 1 schema. There are six text exercises and 35 illus
 
 ## Scientific package validation
 
-A separate disposable Linux Chromium 156 profile loaded Pyodide **314.0.8** (CPython **3.14.2**, wasm32 ABI 2026_0) from loopback in a module worker. This feasibility check used fixed synthetic inputs and no TMC state. No runtime dependencies were added to the product. These are passing samples in one engine. All package integrations remain **not yet implemented** in TMC.
+**Integrated result.** The [final wheel inventory](web-scientific-python.md#inventory) supersedes the original package sizes below. It pins Pillow 13.0.0, totals 41,027,878 wheel bytes and passed the [workbench exercise](web-phase-3-validation.md#scope-of-the-result). Ordinary Run Project fetched no scientific wheels. Selecting all seven libraries exercised all 21.
+
+### Earlier feasibility evidence
+
+A separate disposable Linux Chromium 156 profile loaded Pyodide **314.0.8** (CPython **3.14.2**, wasm32 ABI 2026_0) from loopback in a module worker. The feasibility results below describe fixed synthetic inputs run independently of the workbench, before Phase 3 integrated the packages.
 
 | Component | Observed result | Further validation |
 | --- | --- | --- |
@@ -85,9 +91,9 @@ A separate disposable Linux Chromium 156 profile loaded Pyodide **314.0.8** (CPy
 | OpenPyXL 3.1.5 with et-xmlfile 2.0.0 | Saved an XLSX workbook and read 42 back from A1 | External data, formulas, malicious ZIP/XML, export and memory bounds. No formula engine assumed. |
 | SymPy 1.14.0 | Differentiated x² to 2x | Large expressions, display and interruption |
 
-To repeat the experiment in a disposable environment, serve the pinned npm distribution's module, runtime JS, Wasm, standard library ZIP and lockfile together. Use a module worker and local index and package base URLs. Resolve transitive dependencies from pyodide-lock.json, verify each wheel's SHA-256 and load each package group with loadPackage. OpenPyXL was absent from this lockfile. Fetch its pure Python wheel and et-xmlfile from PyPI, check both release digests and unpack into the disposable import path before testing. Direct unpacking tested compatibility only. A product installer would need a reviewed manifest, provenance, licence and extraction checks.
+For current reproduction, follow the [verified scientific staging procedure](web-build.md#phase-3d-scientific-assets) and the project test in the workbench. The feasibility experiment originally used a module worker, an older lock and two unpacked pure Python wheels. Its direct package access is outside the approved execution architecture.
 
-The five core files totalled 13,530,536 bytes. The 21 wheel files together totalled 41,008,108 bytes. These are file sizes, not measured transfer or memory costs. Load only the packages required for the requested run. Track cold and warm times, peak memory, interrupted downloads, cache invalidation and quota failures separately. The local worker reported ready after about 15 seconds during a concurrent build. Do not use that observation as a user performance target. Native desktop wheels, subprocesses, operating-system packages and arbitrary network access cannot be assumed available.
+The five core files totalled 13,530,536 bytes. The earlier wheel set totalled 41,008,108 bytes and has been superseded. Never distribute the superseded Pillow wheel. These are file sizes, not measured transfer or memory costs. Load only the packages required for the requested run. Track cold and warm times, peak memory, interrupted downloads, cache invalidation and quota failures separately. The local worker reported ready after about 15 seconds during a concurrent build. Do not use that observation as a user performance target. Native desktop wheels, subprocesses, operating-system packages and arbitrary network access cannot be assumed available.
 
 ### Input, errors and interruption
 

@@ -1,6 +1,12 @@
-# Phase 2 dependency triage
+# Web dependency triage
 
 15 December 2026 · [Public remediation log](security-remediation-log.md) · [Python assessment](web-python-security.md)
+
+## Phase 3 close-out
+
+The [combined record](web-phase-3-validation.md#merged-branch-verification) separates the final lockfile and asset checks from the earlier registry audit. No JavaScript package input changed since the Phase 2 merge. Cross-spawn remains fixed on the reviewed locks. Keep [semver](security-remediation/2026-12-16-semver.md), including all 62 paths and the vendored workbench source, on an independent remediation track. Resolve remaining high and moderate findings before making release claims. The scientific wheels have a separate trust and redistribution review.
+
+## Original Phase 2 audit
 
 The GitHub push summary on the default branch reported 191 dependency warnings, including four critical, 118 high, 50 moderate and 19 low. Main `05d7e24` and web-migration `0760e95` had identical dependency inputs. Only the four critical records could be reconciled individually. The integration lacked dashboard access. Do not infer the identities or disposition of the remaining 187 from an npm scan.
 
@@ -22,7 +28,7 @@ No new dependency or lockfile change. The [project archive reader and writer](we
 
 ## Priorities
 
-1. [Windows command injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) accounts for all four critical resolutions. Root has cross-spawn 6.0.6 and 7.0.6, build and standalone Claude each have 7.0.6. The latter uses a separate npm lock and its own audit. The MCP stdio client and Windows runners warrant attention even though the browser has no such process API. [Separate PR #21](https://github.com/clark-2468/TMC/pull/21) contains the path inventory, compatible updates and Windows checks. Recheck on integration and after a default-branch scan. The two integration branches now carry the same patched locks. See the [closure record](security-remediation/2026-12-15-cross-spawn.md#verification-after-integration).
+1. [Windows command injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) accounted for all four original critical alerts. The original root resolutions were 6.0.6 and 7.0.6. The build and standalone Claude locks resolved 7.0.6. [#21](https://github.com/clark-2468/TMC/pull/21) and [#23](https://github.com/clark-2468/TMC/pull/23) delivered compatible fixes for the migration and default branches. Retain the Windows launch guards, including for MCP stdio clients. See the [closure record](security-remediation/2026-12-15-cross-spawn.md#verification-after-integration).
 2. Review [Zod](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) in the packaged Markdown and Mermaid extensions first. Both declare 4.4.3. [#20](https://github.com/clark-2468/TMC/pull/20) proposes 4.6.7, leaves v3 paths and overlaps other lockfile work. Confirm which inputs reach bundled validators. [KaTeX](https://github.com/advisories/GHSA-238p-pmpm-9mq7) 0.16.47 is present in the staged web tree and Markdown graphs. Evaluate 0.18.2 or later with rendering and sanitisation tests before crossing versions.
 3. Prioritise archive processing separately. The root and remote reports each include 22 high tar records. Distinguish remote extraction and build inputs from static web assets. The Python test harness verifies the exact archive digest before parsing regular files into memory. It extracts nothing to disk. Audit embedded CPython and Wasm dependencies separately from npm.
 4. [#11](https://github.com/clark-2468/TMC/pull/11) covers qs, XML adapters and test serialisation. [#12](https://github.com/clark-2468/TMC/pull/12) covers CSV, proxy certificate tests and IP handling. [#15](https://github.com/clark-2468/TMC/pull/15) targets simulation Electron, [#17](https://github.com/clark-2468/TMC/pull/17) Node source-map readers and [#18](https://github.com/clark-2468/TMC/pull/18) build authentication. Review runtime consumers before classifying tooling dependencies as unreachable. Reconcile shared lockfiles on a fresh base, retain policy checks and run packaging and desktop validation independently. None was merged here.

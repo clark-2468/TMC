@@ -126,7 +126,7 @@ Never derive these values from workspace settings, lesson data or query paramete
 
 ## Phase 3B browser regressions
 
-After the frozen setup and client transpilation, run these on the feature head. Use the synthetic project and the disposable Chromium context from the harness. The workflow also type checks the harness and runs the isolated Python tests.
+After the frozen setup and client transpilation, run these on the revision under test. Use the synthetic project and the disposable Chromium context from the harness. The workflow also type checks the harness and runs the isolated Python tests.
 
 ```bash
 pnpm run test-browser-no-install --browser chromium --run src/vs/workbench/contrib/techMeCoding/test/browser/projectFiles.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/projectStore.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/lesson.test.ts
@@ -134,7 +134,7 @@ node scripts/test-tmc-web.mts --sources
 node scripts/test-tmc-web.mts --sources --python
 ```
 
-See [Explorer, recovery and ZIP tests](web-project-files.md) for scope. Before release repeat the workbench scenarios against the integrated minified package, update the asset inventory, sample cold and warm loads and measure storage and memory costs.
+See [Explorer, recovery and ZIP tests](web-project-files.md) for scope. The [merged verification](web-phase-3-validation.md#merged-branch-verification) records which runs and [asset inventory](validation/phase-3-assets.tsv) apply to the integrated revision. Before release repeat the workbench scenarios against the integrated minified package, update the asset inventory, sample cold and warm loads and measure storage and memory costs.
 
 ## Phase 3D scientific assets
 
