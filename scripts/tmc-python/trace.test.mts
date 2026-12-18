@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { createPythonReceiver } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
 import { createTraceReceiver, traceSourceFits, type TraceEvent } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonTraceProtocol.ts';
 import { pythonTraceScript } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonTrace.ts';
@@ -101,15 +101,15 @@ try {
 		const errors: string[] = [];
 		page.on('pageerror', error => errors.push(error.name));
 		await page.goto(server.origin);
-		const run = async (fixture: keyof typeof fixtures, trace = true, stop = false, timeout?: number) => {
-			const result = await page.evaluate(options => (window as unknown as { exercise: typeof exercise }).exercise(options),
+		const run = async (fixture: keyof typeof fixtures, trace = true, stop = false, timeout?: number, target: Page = page) => {
+			const result = await target.evaluate(options => (window as unknown as { exercise: typeof exercise }).exercise(options),
 				{ fixture, manifest, runtime: server.runtime, lines: trace ? fixtures[fixture].split('\n').length : undefined, stop, timeout });
 			assert.ok(result.termination >= 0, 'Missing termination acknowledgement');
 			console.log(fixture, trace ? 'recorded' : 'ordinary', result.status, JSON.stringify({
 				startupMs: result.startup, totalMs: result.elapsed, firstEventMs: result.firstEvent,
 				terminationMs: result.termination, ticks: result.ticks,
 				batches: result.trace.length, events: result.trace.reduce((sum, batch) => sum + batch.events.length, 0),
-				traceBytes: Buffer.byteLength(JSON.stringify(result.trace)),
+				traceWireBytes: result.traceWireBytes, largestBatch: result.largestBatch, traceBytes: Buffer.byteLength(JSON.stringify(result.trace)),
 			}));
 			return result;
 		};
@@ -156,6 +156,32 @@ try {
 		assert.equal((await run('trace')).stdout, recorded.stdout);
 		assert.deepEqual(server.blocked, []);
 		assert.deepEqual(errors, []);
+		if (process.argv.includes('--measure')) {
+			const profile = await browser.newContext();
+			try {
+				const measured = await profile.newPage();
+				const cdp = await profile.newCDPSession(measured);
+				await measured.goto(server.origin);
+				await cdp.send('HeapProfiler.collectGarbage');
+				const before = (await cdp.send('Runtime.getHeapUsage')).usedSize;
+				const cold = await run('trace', true, false, undefined, measured);
+				assert.equal(cold.status, 'done');
+				for (let i = 0; i < 3; i++) {
+					for (const trace of i % 2 ? [true, false] : [false, true]) {
+						const sample = await run('trace', trace, false, undefined, measured);
+						assert.equal(sample.stdout, '3\n');
+						assert.equal(sample.status, 'done');
+					}
+				}
+				await cdp.send('HeapProfiler.collectGarbage');
+				const after = (await cdp.send('Runtime.getHeapUsage')).usedSize;
+				await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+				assert.equal((await run('trace', true, false, undefined, measured)).status, 'done');
+				console.log('Application JavaScript heap after collection, bytes', before, after);
+			} finally {
+				await profile.close();
+			}
+		}
 	} finally {
 		await browser.close();
 	}

@@ -112,10 +112,62 @@ export async function checkPython(page: Page, appOrigin: string, entry: string, 
 		console.log('Python editor run passed after termination');
 		expect(wheels.size).toBe(0);
 		await checkProjects(page, entry, wheels);
+		await checkLearningRecording(page, open);
 		expect(host.blocked).toEqual([]);
 	} finally {
 		host.close();
 	}
+}
+
+async function checkLearningRecording(page: Page, open: (page: Page, name: string, contents: string) => Promise<void>) {
+	const contents = await readFile(join(import.meta.dirname, '../../docs/techmecoding/variables-and-loop.tmc.json'), 'utf8');
+	await open(page, 'recording-parity.tmc.json', contents);
+	const lesson = page.locator('.tmc-lesson:visible').filter({
+		has: page.getByRole('heading', { level: 1, name: 'Keep score with variables and a for loop', exact: true })
+	});
+	const button = (name: string) => lesson.getByRole('button', { name, exact: true });
+	const recording = lesson.getByRole('region', { name: 'Recorded Python run' });
+	const runtime = lesson.getByRole('status', { name: 'Python runtime status' });
+	const author = lesson.locator('.tmc-trace');
+	const edit = async (source: string) => {
+		await lesson.locator('.tmc-code .view-lines').click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.insertText(source);
+	};
+	await expect(author).toContainText('Assign 2 to the name score.');
+	const example = await author.innerText();
+	const answer = lesson.locator('.tmc-exercise textarea');
+	await expect(recording).toHaveCount(0);
+	await answer.fill('3');
+	await button('Check answer').click();
+	const feedback = lesson.locator('.tmc-exercise [role=status]');
+	await expect(feedback).toHaveText('Correct.');
+	await edit('score = 5\nscore += int(input("Add a score: "))\nprint(score)');
+	await button('Record Execution').click();
+	await expect(runtime).toHaveText('Python waiting for input', { timeout: 90000 });
+	await expect(recording.locator('[aria-current="step"]')).toHaveText('score += int(input("Add a score: "))');
+	const input = page.locator('.quick-input-widget input:visible').first();
+	await input.fill('4');
+	await input.press('Enter');
+	await expect(recording.getByRole('status')).toHaveText('Recording finished.', { timeout: 90000 });
+	await expect(recording.locator('.tmc-recording-stdout')).toContainText('9');
+	await expect(feedback).toHaveText('Correct.');
+	expect(await author.innerText()).toBe(example);
+	await button('Next step').click();
+	await expect(recording).toHaveCount(0);
+	await button('Previous step').click();
+	await expect(answer).toHaveValue('3');
+	await expect(lesson.locator('.tmc-code .view-lines')).toContainText('score = 5');
+	expect(await author.innerText()).toBe(example);
+	await page.setViewportSize({ width: 740, height: 820 });
+	await edit('score = 10\nprint(score)');
+	await button('Record Execution').click();
+	await expect(recording.getByRole('status')).toHaveText('Recording finished.', { timeout: 90000 });
+	await expect(recording.locator('.tmc-recording-stdout')).toHaveText('10');
+	await expect(recording.getByRole('slider', { name: 'Recording event' })).toBeVisible();
+	await expect(feedback).toHaveText('Correct.');
+	expect(await author.innerText()).toBe(example);
+	console.log('Published example and feedback preserved after edited recordings, live input, navigation and narrow viewport');
 }
 
 async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
@@ -235,19 +287,27 @@ async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
 		const seen = await recorded.evaluate(panel => {
 			const slider = panel.querySelector('input[type=range]') as HTMLInputElement;
 			const details: string[] = [];
+			const seekTimes: number[] = [];
 			for (let i = 1; i <= Number(slider.max); i++) {
+				const started = performance.now();
 				slider.value = String(i);
 				slider.dispatchEvent(new Event('input'));
+				seekTimes.push(performance.now() - started);
 				details.push(panel.textContent ?? '');
 			}
+			seekTimes.sort((a, b) => a - b);
 			return {
+				medianMs: seekTimes[Math.floor(seekTimes.length / 2)],
+				maxMs: seekTimes.at(-1),
+				count: seekTimes.length,
 				left: details.some(text => text.includes('/left/inner/same.py, line')),
 				right: details.some(text => text.includes('/right/same.py, line') && text.includes('Raised an exception')),
 				peer: details.some(text => text.includes('/left/inner/peer.py, line') && text.includes('/left/inner/same.py, line')),
 				gap: details.some(text => text.includes('Execution entered code outside the captured sources'))
 			};
 		});
-		expect(seen).toEqual({ left: true, right: true, peer: true, gap: true });
+		expect(seen).toMatchObject({ left: true, right: true, peer: true, gap: true });
+		console.log('Synchronous seek rendering samples, median and max ms', seen.count, seen.medianMs, seen.maxMs);
 		await button('Close Project').click();
 		await expect(recorded).toHaveCount(0);
 		await button('Open Project').click();
