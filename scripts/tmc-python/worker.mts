@@ -4,6 +4,59 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { RuntimeProject, RuntimeTree } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
+import { traceRecorder } from './traceRecorder.mts';
+
+function traceTransport(send: (type: string, text: string) => void) {
+	let pending: string[] = [];
+	let pendingBytes = 0;
+	let totalBytes = 0;
+	let count = 0;
+	let ended = false;
+	const encoder = new TextEncoder();
+	function flush() {
+		if (!pending.length) {
+			return;
+		}
+		const batch = '[' + (count - pending.length) + ',[' + pending.join(',') + ']]';
+		totalBytes += encoder.encode(batch).length;
+		pending = [];
+		pendingBytes = 0;
+		send('trace', batch);
+	}
+	return {
+		flush,
+		emit(event: unknown) {
+			if (ended || typeof event !== 'string' || event.length > 16376 || count >= 200) {
+				return false;
+			}
+			const bytes = encoder.encode(event).length;
+			// Eight bytes cover framing and a three-digit event index.
+			if (bytes + 8 > 16384) {
+				return false;
+			}
+			if (pending.length === 16 || pendingBytes + bytes + 8 > 16384) {
+				flush();
+			}
+			if (totalBytes + pendingBytes + bytes + 8 > 524288) {
+				return false;
+			}
+			count++;
+			pending.push(event);
+			pendingBytes += bytes + 1;
+			if (count === 1 || pending.length === 16) {
+				flush();
+			}
+			return true;
+		},
+		end(reason: string) {
+			if (!ended) {
+				ended = true;
+				flush();
+				send('trace-end', reason);
+			}
+		}
+	};
+}
 
 interface FileSystem {
 	mkdir(path: string): void;
@@ -118,19 +171,25 @@ async function probe(app: string, runtime: string) {
 }
 
 // Run in an opaque worker. The network tests exercise native APIs after the loader is gone.
-export function start(fixtures?: Record<string, string>) {
+export function start(fixtures?: Record<string, string>, recorder?: string) {
 	// Reserve the only allowed Trusted Types policy name before running any Python.
 	trustedTypes.createPolicy('bootstrap', {});
 	self.onmessage = event => {
 		const [port] = event.ports;
 		port.onmessage = async event => {
-			const { run, fixture, assets, app, runtime } = event.data;
+			const { run, fixture, assets, app, runtime, trace } = event.data;
 			if (typeof run !== 'string' || !assets || event.ports.length || (!fixtures && (fixture !== 'prepare' || Object.keys(event.data).length !== 3))) {
 				port.close();
 				return;
 			}
 			let sequence = 0;
+			let messageCount = 0;
+			const recording = fixtures && recorder && trace === true ? traceTransport((type, text) => {
+				port.postMessage({ version: 3, run, sequence: sequence++, type, text });
+			}) : undefined;
 			function send(type: string, text = '') {
+				recording?.flush();
+				messageCount++;
 				port.postMessage({ version: 1, run, sequence: sequence++, type, text });
 			}
 			port.onmessage = null;
@@ -215,7 +274,7 @@ export function start(fixtures?: Record<string, string>) {
 					for (let i = 0; i < data.length; i += 1024) {
 						const chunk = data.subarray(i, i + 1024);
 						budget -= chunk.length;
-						if (budget < 0 || sequence >= 1000) {
+						if (budget < 0 || messageCount >= 1000) {
 							send('limit');
 							port.close();
 							return data.length;
@@ -338,7 +397,31 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 				python.globals.set('__file__', filename);
 				consoleGlobals.set('filename', filename);
 				python.runPython('sys.argv = [filename]', { globals: consoleGlobals });
-				await python.runPythonAsync(source, { filename });
+				if (recording) {
+					if (source.length > 40000 || Array.from(source).length > 20000) {
+						throw new Error('Source exceeds recording limit');
+					}
+					consoleGlobals.set('trace_emit', recording.emit);
+					consoleGlobals.set('trace_limit', () => recording.end('limit'));
+					consoleGlobals.set('trace_source', source);
+					python.runPython(recorder!, { globals: consoleGlobals });
+					consoleGlobals.set('trace_filename', filename);
+					// Standard script compilation avoids Pyodide's interactive
+					// last-expression wrapper and keeps bootstrap names out of the trace.
+					python.runPython(`import types
+trace_module = types.ModuleType("__main__")
+trace_module.__file__ = trace_filename
+sys.modules["__main__"] = trace_module
+trace_code = compile(trace_source, trace_filename, "exec", dont_inherit=True)
+trace_finish = begin_trace({trace_filename: 0}, trace_emit, trace_limit)`, { globals: consoleGlobals });
+					try {
+						await python.runPythonAsync('exec(trace_code, trace_module.__dict__)', { globals: consoleGlobals });
+					} finally {
+						recording.end(python.runPython('trace_finish()', { globals: consoleGlobals }));
+					}
+				} else {
+					await python.runPythonAsync(source, { filename });
+				}
 				python.runPython('sys.stdout.flush(); sys.stderr.flush()', { globals: consoleGlobals });
 				if (project) {
 					if (capture) {
@@ -358,5 +441,5 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 }
 
 export function workerSource(fixtures?: Record<string, string>) {
-	return `${fixtures ? probe : ''}\n${mountProject}\n${collectProject}\n(${start})(${JSON.stringify(fixtures)})`;
+	return `${fixtures ? probe : ''}\n${traceTransport}\n${mountProject}\n${collectProject}\n(${start})(${JSON.stringify(fixtures)}, ${JSON.stringify(fixtures ? traceRecorder : undefined)})`;
 }

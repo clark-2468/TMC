@@ -10,6 +10,7 @@ import type { AddressInfo } from 'node:net';
 import { bootstrap } from './frame.mts';
 import { exercise } from './client.mts';
 import { createPythonReceiver } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
+import { createTraceReceiver } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonTraceProtocol.ts';
 
 const headers = {
 	'Cross-Origin-Opener-Policy': 'same-origin',
@@ -32,7 +33,7 @@ export function runnerDocument(origin: string, worker: string) {
 export async function sites(assets: Map<string, Buffer>, worker: string, parentOrigin?: string) {
 	const blocked: string[] = [];
 	const hits = new Map<string, number>();
-	const client = createPythonReceiver.toString() + '\n' + exercise.toString();
+	const client = [createPythonReceiver, createTraceReceiver, exercise].join('\n');
 	const app = createServer((request, response) => {
 		const path = request.url ?? '';
 		if (path === '/') {

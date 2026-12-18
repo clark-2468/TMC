@@ -46,6 +46,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm exec tsc --noEmit --skipLibCheck --strict --target es2023 --module nodenext --allowImportingTsExtensions --types node scripts/tmc-python/*.mts scripts/test-tmc-web.mts
       - run: node scripts/tmc-python/test.mts
+      - run: node scripts/tmc-python/trace.test.mts
       - run: pnpm run build-fast --client-only --force
       - run: pnpm run test-browser-no-install --browser chromium --run src/vs/workbench/contrib/techMeCoding/test/browser/projectFiles.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/projectStore.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/lesson.test.ts
       - run: node scripts/test-tmc-web.mts --sources --python

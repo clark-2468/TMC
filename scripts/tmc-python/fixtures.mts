@@ -5,6 +5,56 @@
 
 // Fixed programmes only. No editor, URL or command-line input.
 export const fixtures = {
+	trace: `# café 🐍
+score = 1
+score = score + 2
+alias = shared = [score]
+copy = list(shared)
+shared.append(shared)
+del copy
+def recurse(n):
+    score = n
+    if n:
+        return recurse(n - 1)
+    raise ValueError("fixture")
+def generate():
+    yield score
+    return 9
+try:
+    recurse(2)
+except ValueError:
+    caught = True
+g = generate()
+seen = next(g)
+try:
+    next(g)
+except StopIteration:
+    finished = True
+print(seen)
+`,
+	traceObjects: `class Opaque:
+    def __repr__(self): raise AssertionError("repr invoked")
+    def __eq__(self, other): raise AssertionError("equality invoked")
+    def __iter__(self): raise AssertionError("iteration invoked")
+    @property
+    def value(self): raise AssertionError("property invoked")
+obj = Opaque()
+alias = obj
+cycle = []
+cycle.append(cycle)
+big = 1 << 100000
+text = "🐍" * 1000
+print("inspected")
+`,
+	traceExceptionType: `class Meta(type):
+    @property
+    def __name__(cls): raise AssertionError("name hook invoked")
+class Failure(Exception, metaclass=Meta): pass
+try:
+    raise Failure()
+except Failure:
+    print("caught")
+`,
 	basics: `import sys
 x = 7
 def double(n):

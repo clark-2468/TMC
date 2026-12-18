@@ -12,9 +12,11 @@ export const manifest = {
 };
 
 // Keep the workbench side independent of the worker's Python and JavaScript objects.
-export function createPythonReceiver(id: string) {
+export function createPythonReceiver(id: string, trace?: { readonly ended: boolean; receive(type: unknown, text: string, output: number): void }) {
 	let next = 0;
+	let messages = 0;
 	let bytes = 0;
+	let output = 0;
 	let state: 'loading' | 'running' | 'waiting' | 'closed' = 'loading';
 
 	return (data: unknown, ports: readonly MessagePort[] = []) => {
@@ -23,7 +25,15 @@ export function createPythonReceiver(id: string) {
 		}
 		const message = data as Record<string, unknown>;
 		const { version, run, sequence, type, text } = message;
-		if (Object.keys(message).length !== 5 || version !== 1 || run !== id || sequence !== next || next >= 1024 || typeof text !== 'string' || text.length > 4096) {
+		if (Object.keys(message).length !== 5 || run !== id || sequence !== next || typeof text !== 'string') {
+			throw new Error('Invalid message');
+		}
+		if (version === 3 && trace && state === 'running' && text.length <= 16384) {
+			trace.receive(type, text, output);
+			next++;
+			return { type, text: '' };
+		}
+		if (version !== 1 || messages >= 1024 || text.length > 4096) {
 			throw new Error('Invalid message');
 		}
 		const size = new TextEncoder().encode(text).length;
@@ -37,12 +47,17 @@ export function createPythonReceiver(id: string) {
 		} else if (state === 'waiting' && type === 'resumed' && !text) {
 			state = 'running';
 		} else if (state === 'running' && (type === 'done' || type === 'error' || type === 'limit') && !text) {
+			if (type === 'done' && trace && !trace.ended) {
+				throw new Error('Missing trace completion');
+			}
 			state = 'closed';
 		} else if (state !== 'running' || (type !== 'stdout' && type !== 'stderr')) {
 			throw new Error('Unexpected event');
 		}
 		next++;
+		messages++;
 		bytes += size;
+		output += text.length;
 		return { type, text };
 	};
 }
