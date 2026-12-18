@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { createPythonReceiver } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
+import { createTraceReceiver, type TraceBatch, type TraceEnd } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonTraceProtocol.ts';
 
 export interface IResult {
 	status: string;
@@ -14,15 +15,24 @@ export interface IResult {
 	elapsed: number;
 	ticks: number;
 	termination: number;
+	trace: TraceBatch[];
+	traceEnd?: TraceEnd;
+	firstEvent?: number;
 }
 
 // Executed in the synthetic application page. One sandbox and port per run.
 export async function exercise(options: {
-	runtime: string; fixture: string; manifest: Record<string, string>; stop?: boolean; timeout?: number;
+	runtime: string; fixture: string; manifest: Record<string, string>; stop?: boolean; timeout?: number; lines?: number;
 }): Promise<IResult> {
 	const start = performance.now();
 	const run = crypto.randomUUID();
-	const validate = createPythonReceiver(run);
+	const trace: TraceBatch[] = [];
+	let traceEnd: TraceEnd | undefined;
+	let firstEvent: number | undefined;
+	const validate = createPythonReceiver(run, options.lines ? createTraceReceiver([options.lines], batch => {
+		firstEvent ??= Math.round(performance.now() - start);
+		trace.push(batch);
+	}, end => { traceEnd = end; }) : undefined);
 	const frame = document.createElement('iframe');
 	frame.sandbox.add('allow-scripts');
 	frame.allow = 'cross-origin-isolated';
@@ -44,7 +54,7 @@ export async function exercise(options: {
 	}
 	const { port1: port, port2 } = new MessageChannel();
 	return new Promise((resolve) => {
-		const result: IResult = { status: '', stdout: '', stderr: '', events: [], startup: 0, elapsed: 0, ticks: 0, termination: -1 };
+		const result: IResult = { status: '', stdout: '', stderr: '', events: [], startup: 0, elapsed: 0, ticks: 0, termination: -1, trace };
 		let connected = false;
 		let deadline = window.setTimeout(() => finish('load timeout'), 60000);
 		const heartbeat = window.setInterval(() => result.ticks++, 10);
@@ -68,6 +78,8 @@ export async function exercise(options: {
 			port.close();
 			frame.remove();
 			result.elapsed = Math.round(performance.now() - start);
+			result.traceEnd = traceEnd;
+			result.firstEvent = firstEvent;
 			resolve(result);
 		}
 		function handshake(event: MessageEvent) {
@@ -85,7 +97,7 @@ export async function exercise(options: {
 			}
 			connected = true;
 			frame.contentWindow!.postMessage('start', '*', [port2]);
-			port.postMessage({ run, fixture: options.fixture, assets, app: location.origin, runtime: options.runtime }, Object.values(assets));
+			port.postMessage({ run, fixture: options.fixture, assets, app: location.origin, runtime: options.runtime, trace: options.lines !== undefined }, Object.values(assets));
 		}
 		window.addEventListener('message', handshake);
 		port.onmessageerror = () => finish('decode failure');
