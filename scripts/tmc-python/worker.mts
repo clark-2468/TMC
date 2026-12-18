@@ -184,9 +184,10 @@ export function start(fixtures?: Record<string, string>, recorder?: string) {
 			}
 			let sequence = 0;
 			let messageCount = 0;
-			const recording = fixtures && recorder && trace === true ? traceTransport((type, text) => {
+			const openRecording = () => traceTransport((type, text) => {
 				port.postMessage({ version: 3, run, sequence: sequence++, type, text });
-			}) : undefined;
+			});
+			let recording = fixtures && recorder && trace === true ? openRecording() : undefined;
 			function send(type: string, text = '') {
 				recording?.flush();
 				messageCount++;
@@ -371,12 +372,14 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 					}
 					source = fixtures[fixture];
 				} else {
-					const request = await new Promise<RuntimeProject | { source: string; name: string; version?: undefined }>((resolve, reject) => {
+					const request = await new Promise<RuntimeProject | { source: string; name: string; version?: 3 }>((resolve, reject) => {
 						port.onmessage = ({ data, ports }) => {
 							port.onmessage = null;
 							if (data?.run === run && !ports.length && data.version === 2 && Object.keys(data).length === 6) {
 								resolve(data);
-							} else if (data?.run !== run || ports.length || Object.keys(data).length !== 3 || typeof data.source !== 'string' || data.source.length > 65536 || typeof data.name !== 'string' || !/^[a-zA-Z0-9_-]{1,96}\.py$/.test(data.name)) {
+							} else if (data?.run !== run || ports.length || (data.version !== undefined && data.version !== 3) ||
+								Object.keys(data).length !== (data.version === 3 ? 4 : 3) || typeof data.source !== 'string' ||
+								data.source.length > 65536 || typeof data.name !== 'string' || !/^[a-zA-Z0-9_-]{1,96}\.py$/.test(data.name)) {
 								reject(new Error('Invalid snapshot'));
 							} else {
 								resolve(data);
@@ -392,17 +395,21 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 					} else {
 						source = request.source;
 						filename = request.name;
+						if (request.version === 3) {
+							recording = openRecording();
+						}
 					}
 				}
 				python.globals.set('__file__', filename);
 				consoleGlobals.set('filename', filename);
 				python.runPython('sys.argv = [filename]', { globals: consoleGlobals });
 				if (recording) {
+					const transport = recording;
 					if (source.length > 40000 || Array.from(source).length > 20000) {
 						throw new Error('Source exceeds recording limit');
 					}
-					consoleGlobals.set('trace_emit', recording.emit);
-					consoleGlobals.set('trace_limit', () => recording.end('limit'));
+					consoleGlobals.set('trace_emit', transport.emit);
+					consoleGlobals.set('trace_limit', () => transport.end('limit'));
 					consoleGlobals.set('trace_source', source);
 					python.runPython(recorder!, { globals: consoleGlobals });
 					consoleGlobals.set('trace_filename', filename);
@@ -417,7 +424,7 @@ trace_finish = begin_trace({trace_filename: 0}, trace_emit, trace_limit)`, { glo
 					try {
 						await python.runPythonAsync('exec(trace_code, trace_module.__dict__)', { globals: consoleGlobals });
 					} finally {
-						recording.end(python.runPython('trace_finish()', { globals: consoleGlobals }));
+						transport.end(python.runPython('trace_finish()', { globals: consoleGlobals }));
 					}
 				} else {
 					await python.runPythonAsync(source, { filename });
@@ -441,5 +448,5 @@ trace_finish = begin_trace({trace_filename: 0}, trace_emit, trace_limit)`, { glo
 }
 
 export function workerSource(fixtures?: Record<string, string>) {
-	return `${fixtures ? probe : ''}\n${traceTransport}\n${mountProject}\n${collectProject}\n(${start})(${JSON.stringify(fixtures)}, ${JSON.stringify(fixtures ? traceRecorder : undefined)})`;
+	return `${fixtures ? probe : ''}\n${traceTransport}\n${mountProject}\n${collectProject}\n(${start})(${JSON.stringify(fixtures)}, ${JSON.stringify(traceRecorder)})`;
 }

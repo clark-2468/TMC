@@ -6,7 +6,7 @@
 import { mainWindow } from '../../../../base/browser/window.js';
 import { CancellationTokenSource } from '../../../../base/common/cancellation.js';
 import { Emitter, Event } from '../../../../base/common/event.js';
-import { Disposable, DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
+import { Disposable, DisposableStore, IDisposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { isWeb } from '../../../../base/common/platform.js';
 import { basename } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
@@ -20,12 +20,26 @@ import { IQuickInputService } from '../../../../platform/quickinput/common/quick
 import { IEditorService, SIDE_GROUP } from '../../../services/editor/common/editorService.js';
 import { IBrowserWorkbenchEnvironmentService } from '../../../services/environment/browser/environmentService.js';
 import { IStatusbarEntryAccessor, IStatusbarService, StatusbarAlignment } from '../../../services/statusbar/browser/statusbar.js';
-import { approvedRunner, createPythonSession, IPythonSnapshot, loadPythonAssets } from './pythonSandbox.js';
+import { approvedRunner, createPythonSession, IPythonSnapshot, loadPythonAssets, type PythonFinishReason } from './pythonSandbox.js';
 import type { RuntimeProject, RuntimeResult } from './projectRun.js';
 import { resolveWheels } from './pythonPackages.js';
 import { manifest } from './pythonProtocol.js';
+import { traceSourceFits, type TraceBatch, type TraceEnd } from './pythonTraceProtocol.js';
 
 export const IPythonExecutionService = createDecorator<IPythonExecutionService>('tmcPythonExecution');
+
+export interface TraceSource {
+	readonly name: string;
+	readonly text: string;
+}
+
+export interface PythonRecording {
+	begin(sources: readonly TraceSource[]): void;
+	batch(batch: TraceBatch): void;
+	output(stream: 'stdout' | 'stderr', text: string): void;
+	end(end: TraceEnd): void;
+	finish(reason: PythonFinishReason): void;
+}
 
 export interface IPythonExecutionService {
 	readonly _serviceBrand: undefined;
@@ -33,8 +47,10 @@ export interface IPythonExecutionService {
 	readonly busy: boolean;
 	readonly status: string;
 	readonly onDidChange: Event<void>;
+	readonly onDidReset: Event<void>;
 	prepare(): void;
 	run(model: ITextModel): void;
+	record(model: ITextModel, recording: PythonRecording): IDisposable | undefined;
 	runProject(project: RuntimeProject, libraries: readonly string[]): Promise<RuntimeResult | undefined>;
 	stop(): void;
 	reset(): void;
@@ -44,6 +60,8 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 	declare readonly _serviceBrand: undefined;
 	private readonly changes = this._register(new Emitter<void>());
 	readonly onDidChange = this.changes.event;
+	private readonly resets = this._register(new Emitter<void>());
+	readonly onDidReset = this.resets.event;
 	private readonly runner: string | undefined;
 	private readonly current = this._register(new DisposableStore());
 	private assets: Record<string, ArrayBuffer> | undefined;
@@ -51,6 +69,7 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 	private snapshot: IPythonSnapshot | undefined;
 	private entry: IStatusbarEntryAccessor | undefined;
 	private completeProject?: (result?: RuntimeResult) => void;
+	private recording?: { readonly observer: PythonRecording };
 	private output = '';
 	private readonly resource = URI.from({ scheme: 'tmc-python-output', path: '/' + localize('output', "Python output") });
 	status = '';
@@ -143,6 +162,10 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 					}
 				},
 				output: (stream, text) => {
+					if (this.recording) {
+						this.recording.observer.output(stream, text);
+						return;
+					}
 					this.output += text;
 					const model = this.models.getModel(this.resource);
 					if (model) {
@@ -161,7 +184,9 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 					}
 					return line;
 				},
-				finish: (reason, result) => this.finish(reason, result)
+				finish: (reason, result) => this.finish(reason, result),
+				traceBatch: batch => this.recording?.observer.batch(batch),
+				traceEnd: end => this.recording?.observer.end(end)
 			}));
 		} catch {
 			if (!token.isCancellationRequested) {
@@ -178,13 +203,45 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 			this.update(localize('tooLarge', "Python source exceeds 65,536 characters"));
 			return;
 		}
-		const name = basename(model.uri);
-		this.snapshot = { source: model.getValue(), name: /^[a-zA-Z0-9_-]{1,96}\.py$/.test(name) ? name : 'main.py' };
+		const name = this.scriptName(model);
+		this.snapshot = { source: model.getValue(), name };
 		if (this.session) {
 			this.execute(this.snapshot);
 		} else {
 			this.prepare();
 		}
+	}
+
+	private scriptName(model: ITextModel): string {
+		const name = basename(model.uri);
+		return /^[a-zA-Z0-9_-]{1,96}\.py$/.test(name) ? name : 'main.py';
+	}
+
+	record(model: ITextModel, recording: PythonRecording): IDisposable | undefined {
+		if (!this.enabled || this.busy || model.getLanguageId() !== 'python' || model.uri.scheme === this.resource.scheme) {
+			return undefined;
+		}
+		const source = model.getValueLength() <= 40000 ? model.getValue() : undefined;
+		if (source === undefined || !traceSourceFits(source)) {
+			this.update(localize('traceTooLarge', "Recording supports at most 20,000 Python characters and 40,000 UTF-16 units."));
+			return undefined;
+		}
+		const name = this.scriptName(model);
+		const active = { observer: recording };
+		this.recording = active;
+		recording.begin([{ name, text: source }]);
+		const snapshot = { version: 3 as const, name, source };
+		if (this.session) {
+			this.execute(snapshot);
+		} else {
+			this.snapshot = snapshot;
+			this.prepare();
+		}
+		return toDisposable(() => {
+			if (this.recording === active) {
+				this.stop();
+			}
+		});
 	}
 
 	runProject(project: RuntimeProject, libraries: readonly string[]): Promise<RuntimeResult | undefined> {
@@ -210,9 +267,11 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 	private execute(snapshot: IPythonSnapshot): void {
 		this.busy = true;
 		this.snapshot = undefined;
-		this.clearOutput();
+		if (!this.recording) {
+			this.clearOutput();
+			void this.editors.openEditor({ resource: this.resource, options: { preserveFocus: true, pinned: true } }, SIDE_GROUP);
+		}
 		this.update(localize('running', "Python running"));
-		void this.editors.openEditor({ resource: this.resource, options: { preserveFocus: true, pinned: true } }, SIDE_GROUP);
 		this.session?.run(snapshot);
 	}
 
@@ -221,7 +280,9 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 		this.models.getModel(this.resource)?.setValue('');
 	}
 
-	private finish(reason: 'cancelled' | 'timeout' | 'done' | 'error' | 'limit' | 'failed', result?: RuntimeResult): void {
+	private finish(reason: PythonFinishReason, result?: RuntimeResult): void {
+		const recording = this.recording;
+		this.recording = undefined;
 		this.completeProject?.(reason === 'done' ? result : undefined);
 		this.completeProject = undefined;
 		this.current.clear();
@@ -237,6 +298,7 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 			failed: localize('failed', "Python unavailable. Reset to retry.")
 		};
 		this.update(labels[reason]);
+		recording?.observer.finish(reason);
 	}
 
 	stop(): void {
@@ -248,6 +310,7 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 	reset(): void {
 		if (this.enabled) {
 			this.stop();
+			this.resets.fire();
 			this.assets = undefined;
 			this.clearOutput();
 			this.prepare();

@@ -10,18 +10,23 @@ import { generateUuid } from '../../../../base/common/uuid.js';
 import { resolveWheels, wheels } from './pythonPackages.js';
 import { RuntimeProject, RuntimeResult, receiveProject } from './projectRun.js';
 import { createPythonReceiver, manifest } from './pythonProtocol.js';
+import { createTraceReceiver, type TraceBatch, type TraceEnd } from './pythonTraceProtocol.js';
 
 export type IPythonSnapshot = RuntimeProject | {
-	readonly version?: undefined;
+	readonly version?: 3;
 	readonly source: string;
 	readonly name: string;
 };
+
+export type PythonFinishReason = 'done' | 'error' | 'limit' | 'timeout' | 'failed' | 'cancelled';
 
 export interface IPythonCallbacks {
 	ready(): void;
 	output(stream: 'stdout' | 'stderr', text: string): void;
 	input(): Promise<string | undefined>;
-	finish(reason: 'done' | 'error' | 'limit' | 'timeout' | 'failed' | 'cancelled', result?: RuntimeResult): void;
+	finish(reason: PythonFinishReason, result?: RuntimeResult): void;
+	traceBatch(batch: TraceBatch): void;
+	traceEnd(end: TraceEnd): void;
 }
 
 export function approvedRunner(config: { appOrigin: string; runnerOrigin: string } | undefined): string | undefined {
@@ -117,6 +122,7 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 	let prepared = false;
 	let running = false;
 	let project: RuntimeProject | undefined;
+	let recording: ReturnType<typeof createTraceReceiver> | undefined;
 	let deadline: number | undefined;
 	const fail = () => callbacks.finish('failed');
 	function handshake(event: MessageEvent) {
@@ -152,7 +158,7 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 				callbacks.finish('done', receiveProject(data, project, event.ports, validate));
 				return;
 			}
-			const { type, text } = validate(data, event.ports);
+			const { type, text } = validate(data, event.ports, recording);
 			if (type === 'ready') {
 				prepared = true;
 				callbacks.ready();
@@ -187,6 +193,9 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 			}
 			running = true;
 			project = snapshot.version === 2 ? snapshot : undefined;
+			if (snapshot.version === 3) {
+				recording = createTraceReceiver([snapshot.source.split(/\r\n|\r|\n/).length], callbacks.traceBatch, callbacks.traceEnd);
+			}
 			deadline = mainWindow.setTimeout(() => callbacks.finish('timeout'), 60000);
 			port.postMessage({ run, ...snapshot });
 		}

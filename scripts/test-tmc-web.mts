@@ -58,6 +58,7 @@ async function checkLessons(page: Page) {
 		const lesson: Lesson = JSON.parse(contents);
 		await importInstructions(page, file, contents);
 		await expect(editor.locator('h1')).toHaveText(lesson.title);
+		await expect(button('Record Execution')).toHaveCount(0);
 		for (const [index, step] of lesson.steps.entries()) {
 			if (index > 0) {
 				await button('Next step').click();

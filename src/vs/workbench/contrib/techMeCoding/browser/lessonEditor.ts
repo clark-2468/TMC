@@ -32,6 +32,7 @@ import { LessonProject, projectFailure } from './lessonProject.js';
 import { renderLessonTrace } from './lessonTrace.js';
 import { LessonTutor } from './lessonTutor.js';
 import { IPythonExecutionService } from './pythonExecution.js';
+import { PythonRecordingView } from './pythonRecordingView.js';
 import './media/lessonEditor.css';
 
 export class LessonEditorInput extends EditorInput {
@@ -286,15 +287,26 @@ export class LessonEditor extends EditorPane {
 		const actions = dom.append(code, dom.$('.tmc-navigation'));
 		if (this.execution.enabled) {
 			const run = dom.append(actions, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('runDraft', "Run")));
+			const record = dom.append(actions, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('recordDraft', "Record Execution")));
 			const stop = dom.append(actions, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('stopDraft', "Stop")));
 			const reset = dom.append(actions, dom.$('button', { type: 'button' }, localize('resetRuntime', "Reset Python")));
 			const status = dom.append(actions, dom.$('span', { role: 'status', 'aria-label': localize('pythonStatus', "Python runtime status") }));
+			dom.append(code, dom.$('p.tmc-text', undefined, localize('tracePrivacy', "Record after making your prediction. The recording can show values from this draft and its input. It is kept only in this view.")));
+			const recording = this.controls.add(new PythonRecordingView(code));
 			const refresh = () => {
-				run.disabled = this.execution.busy;
+				record.disabled = run.disabled = this.execution.busy;
 				stop.disabled = !this.execution.busy;
 				status.textContent = this.execution.status;
 			};
 			this.controls.add(dom.addDisposableListener(run, 'click', () => this.execution.run(draft)));
+			this.controls.add(dom.addDisposableListener(record, 'click', () => {
+				const handle = this.execution.record(draft, recording);
+				if (handle) {
+					recording.attach(handle);
+				}
+			}));
+			this.controls.add(draft.onDidChangeContent(() => recording.markStale()));
+			this.controls.add(this.execution.onDidReset(() => recording.reset()));
 			this.controls.add(dom.addDisposableListener(stop, 'click', () => this.execution.stop()));
 			this.controls.add(dom.addDisposableListener(reset, 'click', () => this.execution.reset()));
 			this.controls.add(this.execution.onDidChange(refresh));
