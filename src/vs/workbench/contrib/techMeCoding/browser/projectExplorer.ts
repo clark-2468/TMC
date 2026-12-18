@@ -36,6 +36,7 @@ import { ProjectError, sameFiles } from './projectStore.js';
 import { projectChanges, selectProject } from './projectRun.js';
 import { libraries, wheels } from './pythonPackages.js';
 import { IPythonExecutionService } from './pythonExecution.js';
+import { PythonRecordingView } from './pythonRecordingView.js';
 import './projectExplorer.css';
 
 export const projectViewId = 'techMeCoding.projectExplorer';
@@ -102,6 +103,7 @@ class ProjectExplorer extends ViewPane {
 	protected override renderBody(container: HTMLElement): void {
 		super.renderBody(container);
 		const root = dom.append(container, dom.$('.tmc-project-files'));
+		const content = dom.append(root, dom.$('div'));
 		const { files, editors, prompts, notifications, commands, dialogs, copies, python } = this.instantiationService.invokeFunction(accessor => ({
 			files: accessor.get(IProjectFiles), editors: accessor.get(IEditorService), prompts: accessor.get(IQuickInputService),
 			notifications: accessor.get(INotificationService), commands: accessor.get(ICommandService), dialogs: accessor.get(IDialogService),
@@ -161,7 +163,65 @@ class ProjectExplorer extends ViewPane {
 		};
 		this._register(copies.onDidChangeDirty(updateStatus));
 		let gallery: { id: string; canvases: HTMLCanvasElement[] } | undefined;
-		const runProject = async (scientific: boolean) => {
+		const recordedFigures = dom.append(root, dom.$('div'));
+		let recordedProject: typeof files.project;
+		let generation = 0;
+		const clearRecordedFigures = () => {
+			generation++;
+			dom.clearNode(recordedFigures);
+		};
+		const renderFigures = (parent: HTMLElement, canvases: readonly HTMLCanvasElement[]) => {
+			if (!canvases.length) {
+				return;
+			}
+			const figures = dom.append(parent, dom.$('.project-figures'));
+			for (const [index, canvas] of canvases.entries()) {
+				canvas.setAttribute('role', 'img');
+				canvas.setAttribute('aria-label', localize('plot', "Python figure {0}", index + 1));
+				dom.append(figures, canvas);
+				button(figures, localize('savePlot', "Download Figure {0}", index + 1), async () => {
+					const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+					if (blob) {
+						dom.triggerDownload(new Uint8Array(await blob.arrayBuffer()), 'figure-' + (index + 1) + '.png');
+					}
+				});
+			}
+		};
+		const decodeFigures = async (figures: readonly Uint8Array<ArrayBuffer>[]) => {
+			const canvases: HTMLCanvasElement[] = [];
+			for (const bytes of figures) {
+				const bitmap = await mainWindow.createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+				try {
+					const canvas = root.ownerDocument.createElement('canvas');
+					canvas.width = bitmap.width;
+					canvas.height = bitmap.height;
+					canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+					canvases.push(canvas);
+				} finally {
+					bitmap.close();
+				}
+			}
+			return canvases;
+		};
+		const recording = python.enabled ? this._register(new PythonRecordingView(root, figures => {
+			const current = generation;
+			run(async () => {
+				const canvases = await decodeFigures(figures);
+				if (generation === current && !this._store.isDisposed) {
+					renderFigures(recordedFigures, canvases);
+				}
+			});
+		})) : undefined;
+		this._register(python.onDidReset(() => {
+			clearRecordedFigures();
+			recording?.reset();
+		}));
+		this._register(copies.onDidChangeDirty(() => {
+			if (recordedProject && dirty()) {
+				recording?.markStale();
+			}
+		}));
+		const runProject = async (scientific: boolean, record = false) => {
 			const base = files.project;
 			if (!base || !python.enabled || python.busy) {
 				return;
@@ -181,7 +241,8 @@ class ProjectExplorer extends ViewPane {
 				label: path + (base.files.has(path) ? '' : '/'), path, picked: false
 			})), {
 				canPickMany: true,
-				title: localize('include', "Run {0} with selected saved files and parent folders", entry),
+				title: record ? localize('traceInclude', "Record {0} with selected saved files. Temporary writes are discarded.", entry)
+					: localize('include', "Run {0} with selected saved files and parent folders", entry),
 				placeHolder: localize('access', "Python can read and print these files. Leave empty to run the entry alone.")
 			}) : [];
 			if (!selected) {
@@ -199,6 +260,17 @@ class ProjectExplorer extends ViewPane {
 			const request = selectProject(base, entry, selected.map(item => item.path));
 			await files.assertCurrent(base);
 			requireClean();
+			if (record && recording) {
+				const handle = python.recordProject(request, packages.map(item => item.label), recording);
+				if (handle) {
+					recordedProject = base;
+					clearRecordedFigures();
+					recording.attach(handle);
+					gallery = undefined;
+					draw();
+				}
+				return;
+			}
 			gallery = undefined;
 			draw();
 			const result = await python.runProject(request, packages.map(item => item.label));
@@ -206,20 +278,7 @@ class ProjectExplorer extends ViewPane {
 				return;
 			}
 			const changes = projectChanges(base, request, result.tree);
-			const canvases: HTMLCanvasElement[] = [];
-			for (const bytes of result.figures) {
-				// Decode into pixels only. No worker-supplied markup, URL or active document.
-				const bitmap = await mainWindow.createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-				try {
-					const canvas = root.ownerDocument.createElement('canvas');
-					canvas.width = bitmap.width;
-					canvas.height = bitmap.height;
-					canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
-					canvases.push(canvas);
-				} finally {
-					bitmap.close();
-				}
-			}
+			const canvases = await decodeFigures(result.figures);
 			if (files.project !== base || this._store.isDisposed) {
 				throw new ProjectError('conflict');
 			}
@@ -244,10 +303,17 @@ class ProjectExplorer extends ViewPane {
 		};
 		const draw = () => {
 			controls.clear();
-			dom.clearNode(root);
+			dom.clearNode(content);
 			status = undefined;
 			const project = files.project;
-			const actions = dom.append(root, dom.$('.project-actions'));
+			if (recordedProject && recordedProject.id !== project?.id) {
+				recordedProject = undefined;
+				clearRecordedFigures();
+				recording?.reset();
+			} else if (recordedProject && recordedProject !== project) {
+				recording?.markStale();
+			}
+			const actions = dom.append(content, dom.$('.project-actions'));
 			if (gallery?.id !== project?.id) {
 				gallery = undefined;
 			}
@@ -271,41 +337,31 @@ class ProjectExplorer extends ViewPane {
 						notifications.info(localize('restoredLesson', "Use Open Browser Project to open the restored lesson."));
 					}
 				}));
-				dom.append(root, dom.$('p')).textContent = localize('local', "Stored in this browser. Clearing site data or storage eviction can remove projects. Keep a ZIP backup.");
+				dom.append(content, dom.$('p')).textContent = localize('local', "Stored in this browser. Clearing site data or storage eviction can remove projects. Keep a ZIP backup.");
 				return;
 			}
 			const { id } = project;
-			dom.append(root, dom.$('strong')).textContent = project.name;
-			status = dom.append(root, dom.$('.project-status'));
+			dom.append(content, dom.$('strong')).textContent = project.name;
+			status = dom.append(content, dom.$('.project-status'));
 			status.setAttribute('role', 'status');
 			updateStatus();
 			if (python.enabled) {
 				const start = button(actions, localize('projectRun', "Run Project"), () => runProject(false));
 				const science = button(actions, localize('projectScience', "Run with Libraries"), () => runProject(true));
+				const record = button(actions, localize('projectRecord', "Record Project"), () => runProject(false, true));
+				const recordScience = button(actions, localize('projectRecordScience', "Record with Libraries"), () => runProject(true, true));
 				const stop = button(actions, localize('projectStop', "Stop Python"), async () => python.stop());
-				const state = dom.append(root, dom.$('.project-python'));
+				button(actions, localize('projectReset', "Reset Python"), async () => python.reset());
+				const state = dom.append(content, dom.$('.project-python'));
 				const update = () => {
-					science.disabled = start.disabled = python.busy;
+					recordScience.disabled = record.disabled = science.disabled = start.disabled = python.busy;
 					stop.disabled = !python.busy;
 					state.textContent = python.status;
 				};
 				controls.add(python.onDidChange(update));
 				update();
 			}
-			if (gallery?.canvases.length) {
-				const figures = dom.append(root, dom.$('.project-figures'));
-				for (const [index, canvas] of gallery.canvases.entries()) {
-					canvas.setAttribute('role', 'img');
-					canvas.setAttribute('aria-label', localize('plot', "Python figure {0}", index + 1));
-					dom.append(figures, canvas);
-					button(figures, localize('savePlot', "Download Figure {0}", index + 1), async () => {
-						const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
-						if (blob) {
-							dom.triggerDownload(new Uint8Array(await blob.arrayBuffer()), 'figure-' + (index + 1) + '.png');
-						}
-					});
-				}
-			}
+			renderFigures(content, gallery?.canvases ?? []);
 			const create = async (folder: boolean) => {
 				const path = await prompts.input({ prompt: localize('path', "Relative path in an existing folder") });
 				if (path) {
@@ -348,11 +404,11 @@ class ProjectExplorer extends ViewPane {
 				dom.triggerDownload(await exportProject(latest, include), 'project.zip');
 			});
 			button(actions, localize('close', "Close Project"), () => files.mount());
-			dom.append(root, dom.$('p')).textContent = localize('drop', "Drop files here. Close file tabs before moving, deleting or switching projects.");
+			dom.append(content, dom.$('p')).textContent = localize('drop', "Drop files here. Close file tabs before moving, deleting or switching projects.");
 			for (const path of [...project.directories, ...project.files.keys()].sort()) {
 				const file = project.files.has(path);
 				const resource = projectURI(id, path);
-				const row = dom.append(root, dom.$('.project-row'));
+				const row = dom.append(content, dom.$('.project-row'));
 				const manage = async () => {
 					const choice = await prompts.pick([
 						...(file && path.toLowerCase().endsWith('.json') ? [{ label: localize('lesson', "Open as Lesson"), action: 'lesson' }] : []),

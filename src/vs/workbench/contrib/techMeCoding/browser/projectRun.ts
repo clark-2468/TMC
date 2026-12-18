@@ -73,14 +73,17 @@ export function receiveProject(data: unknown, request: RuntimeProject, ports: re
 	}
 	// Consume the same run ID, state transition and sequence budget as a terminal v1 event.
 	receive({ version: 1, run: message.run, sequence: message.sequence, type: 'done', text: '' }, ports);
-	const figures = message.figures;
+	return { tree: validateTree(message.tree), figures: validateFigures(message.figures) };
+}
+
+export function validateFigures(figures: unknown): Uint8Array<ArrayBuffer>[] {
 	if (!Array.isArray(figures) || figures.length > 4) {
 		throw new ProjectError('limit');
 	}
 	for (const bytes of figures) {
 		checkFigure(bytes);
 	}
-	return { tree: validateTree(message.tree), figures };
+	return figures;
 }
 
 /** Accept only static, non-interlaced RGBA8 PNGs produced by the Agg pipeline. */

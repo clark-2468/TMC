@@ -8,9 +8,9 @@ import { mainWindow } from '../../../../base/browser/window.js';
 import { RunOnceScheduler } from '../../../../base/common/async.js';
 import { Disposable, MutableDisposable, type IDisposable } from '../../../../base/common/lifecycle.js';
 import { localize } from '../../../../nls.js';
-import type { PythonRecording, TraceSource } from './pythonExecution.js';
+import type { PythonRecording } from './pythonExecution.js';
 import type { PythonFinishReason } from './pythonSandbox.js';
-import type { TraceBatch, TraceEnd } from './pythonTraceProtocol.js';
+import type { TraceBatch, TraceEnd, TraceSource } from './pythonTraceProtocol.js';
 import { TraceTimeline } from './pythonTraceTimeline.js';
 import './media/pythonRecording.css';
 
@@ -42,7 +42,7 @@ export class PythonRecordingView extends Disposable implements PythonRecording {
 	private playing = false;
 	private displayedSource = -1;
 
-	constructor(parent: HTMLElement) {
+	constructor(parent: HTMLElement, readonly figures?: (figures: readonly Uint8Array<ArrayBuffer>[]) => void) {
 		super();
 		this.root = dom.append(parent, dom.$('section.tmc-recording', { 'aria-label': localize('recordedRun', "Recorded Python run") }));
 		dom.append(this.root, dom.$('h3', undefined, localize('recordedRun', "Recorded Python run")));
@@ -246,6 +246,7 @@ export class PythonRecordingView extends Disposable implements PythonRecording {
 				yield: localize('traceYield', "Yielded"),
 				exception: localize('traceException', "Raised an exception"),
 				unwind: localize('traceUnwind', "Left this frame without a recorded return"),
+				gap: localize('traceGap', "Execution entered code outside the captured sources"),
 			};
 			this.details.textContent = localize('tracePositionLabel', "Event {0} of {1} · {2} · {3}, line {4}", index + 1, length, labels[kind], this.sources[source].name, line);
 			if (detail !== null) {

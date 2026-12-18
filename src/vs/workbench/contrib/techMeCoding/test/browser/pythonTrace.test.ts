@@ -5,7 +5,7 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { createTraceReceiver, type TraceBinding, type TraceEvent } from '../../browser/pythonTraceProtocol.js';
+import { createTraceReceiver, projectTraceSources, type TraceBinding, type TraceEvent } from '../../browser/pythonTraceProtocol.js';
 import { TraceTimeline } from '../../browser/pythonTraceTimeline.js';
 
 const binding = (name: string, value: string, complete = true): TraceBinding => ['local', name, value, complete, null];
@@ -62,5 +62,29 @@ suite('TMC Python recording', () => {
 		receiver.receive('trace-end', 'limit', 0);
 		assert.throws(() => receiver.receive('trace-end', 'complete', 0));
 		assert.strictEqual(accepted, 200);
+	});
+
+	test('keeps datasets out of source IDs and rejects invalid or excessive Python source', () => {
+		const data = new TextEncoder();
+		const request = {
+			version: 2 as const, revision: '0'.repeat(64), entry: 'seed.py', directories: [],
+			files: [['seed.py', data.encode('print("🐍")')], ['seed.csv', new Uint8Array([255])]] as [string, Uint8Array][]
+		};
+		assert.deepStrictEqual(projectTraceSources(request), [{ name: 'seed.py', text: 'print("🐍")' }]);
+		assert.throws(() => projectTraceSources({ ...request, files: [['bad.py', new Uint8Array([255])]] }));
+		assert.throws(() => projectTraceSources({ ...request, files: [
+			['one.py', data.encode('a'.repeat(10000))], ['two.py', data.encode('🐍'.repeat(10001))]
+		] }));
+	});
+
+	test('does not compare globals across separate module identities or accept a changed invocation', () => {
+		const frame = (id: number, module: number): TraceEvent =>
+			['line', [[id, 0, 1, '<module>', module]], [['global', 'n', String(module), true, null]], false, false, false, null];
+		const timeline = new TraceTimeline();
+		const receiver = createTraceReceiver([1], batch => timeline.add(batch), () => {});
+		receiver.receive('trace', JSON.stringify([0, [frame(1, 1), frame(2, 2)]]), 0);
+		assert.strictEqual(timeline.bindings('global')[0].change, undefined);
+		assert.throws(() => receiver.receive('trace', JSON.stringify([2, [frame(2, 3)]]), 0), /identity/);
+		assert.strictEqual(timeline.length, 2);
 	});
 });

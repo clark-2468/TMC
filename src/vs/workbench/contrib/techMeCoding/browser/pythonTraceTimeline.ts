@@ -64,12 +64,13 @@ export class TraceTimeline {
 		if (!event) {
 			return [];
 		}
-		const [invocation, source] = event[1][0];
+		const [invocation, source, , , module] = event[1][0];
 		const omission = scope === 'local' ? 3 : 4;
 		let prior: TraceEvent | undefined;
 		for (let i = this.index - 1; i >= 0; i--) {
 			const candidate = this.frames[i].event;
-			if (scope === 'local' ? candidate[1][0][0] === invocation : candidate[1][0][1] === source) {
+			if (candidate[0] !== 'gap' && (scope === 'local' ? candidate[1][0][0] === invocation :
+				candidate[1][0][1] === source && candidate[1][0][4] === module)) {
 				prior = candidate;
 				break;
 			}

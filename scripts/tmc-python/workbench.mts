@@ -4,6 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { expect, type Page } from '@playwright/test';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import { sites } from './server.mts';
 import { workerSource } from './worker.mts';
 
@@ -153,8 +156,8 @@ async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
 		'stop.py': 'open("partial", "w").write("x")\nprint("waiting-stop", flush=True)\nwhile True: pass',
 		'fail.py': 'open("partial", "w").write("x")\nassert False'
 	});
-	const start = async (script: string, include: string[] = [], science = false) => {
-		await button(science ? 'Run with Libraries' : 'Run Project').click();
+	const start = async (script: string, include: string[] = [], science = false, record = false) => {
+		await button(record ? (science ? 'Record with Libraries' : 'Record Project') : (science ? 'Run with Libraries' : 'Run Project')).click();
 		await picker.getByText(script, { exact: true }).click();
 		await expect(picker.locator('.monaco-checkbox').first()).toBeVisible();
 		for (const file of include) {
@@ -188,6 +191,72 @@ async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
 	await expect(button('partial')).toHaveCount(0);
 	console.log('Selected project imports, CSV, binary write-back, cancellation and assertion rollback passed');
 	expect(wheels.size).toBe(0);
+	const recorded = view.getByRole('region', { name: 'Recorded Python run' });
+	const fixture = await mkdtemp(join(tmpdir(), 'tmc-recording-'));
+	const folder = basename(fixture);
+	const nested = {
+		'left/__init__.py': '',
+		'left/inner/__init__.py': '',
+		'left/inner/same.py': 'from . import peer\nvalue = 2\ndef total(): return peer.use() + 1',
+		'left/inner/peer.py': 'from . import same\ndef use(): return same.value',
+		'right/__init__.py': '',
+		'right/same.py': 'def missing(): raise ValueError("synthetic")',
+		'trace.py': [
+			'from left.inner.same import total',
+			'from right.same import missing',
+			'from pathlib import Path',
+			'assert not Path("private.txt").exists()',
+			'assert total() == 3',
+			'try:',
+			'    missing()',
+			'except ValueError:',
+			'    print("cross-module exception")',
+			'Path("recording-only.txt").write_text("temporary")',
+			'print("project trace complete")'
+		].join('\n')
+	};
+	try {
+		for (const [path, text] of Object.entries(nested)) {
+			const destination = join(fixture, path);
+			await mkdir(dirname(destination), { recursive: true });
+			await writeFile(destination, text);
+		}
+		const chooser = page.waitForEvent('filechooser');
+		await button('Import Folder').click();
+		await (await chooser).setFiles(fixture);
+		const paths = Object.keys(nested).map(path => folder + '/' + path);
+		await expect(button(folder + '/trace.py')).toBeVisible();
+		await start(folder + '/trace.py', paths.filter(path => !path.endsWith('/trace.py')), false, true);
+		await expect(recorded.getByRole('status')).toHaveText('Recording finished.', { timeout: 90000 });
+		await expect(recorded.locator('.tmc-recording-stdout')).toContainText('project trace complete');
+		await expect(recorded.locator('.tmc-recording-stdout')).toContainText('cross-module exception');
+		await expect(button('recording-only.txt')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Apply Changes', exact: true })).toHaveCount(0);
+		const seen = await recorded.evaluate(panel => {
+			const slider = panel.querySelector('input[type=range]') as HTMLInputElement;
+			const details: string[] = [];
+			for (let i = 1; i <= Number(slider.max); i++) {
+				slider.value = String(i);
+				slider.dispatchEvent(new Event('input'));
+				details.push(panel.textContent ?? '');
+			}
+			return {
+				left: details.some(text => text.includes('/left/inner/same.py, line')),
+				right: details.some(text => text.includes('/right/same.py, line') && text.includes('Raised an exception')),
+				peer: details.some(text => text.includes('/left/inner/peer.py, line') && text.includes('/left/inner/same.py, line')),
+				gap: details.some(text => text.includes('Execution entered code outside the captured sources'))
+			};
+		});
+		expect(seen).toEqual({ left: true, right: true, peer: true, gap: true });
+		await button('Close Project').click();
+		await expect(recorded).toHaveCount(0);
+		await button('Open Project').click();
+		await picker.getByText('Project tests', { exact: true }).click();
+		await expect(button('main.py')).toBeVisible();
+		console.log('Nested and circular imports, distinct same.py source IDs, cross-module exception, gaps and discarded project writes passed');
+	} finally {
+		await rm(fixture, { recursive: true, force: true });
+	}
 	await upload({
 		'analysis.py': [
 			'import json, numpy as np, pandas as pd, sympy as sp',
@@ -224,6 +293,27 @@ async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
 	});
 	const storage = await page.evaluate(() => navigator.storage.estimate());
 	console.log('Synthetic profile site quota and usage in bytes', storage.quota, storage.usage);
+	const tracedStarted = Date.now();
+	await start('analysis.py', ['data.csv'], true, true);
+	await state('Python running');
+	const tracedStartup = Date.now() - tracedStarted;
+	await expect(recorded.locator('.tmc-recording-stdout')).toContainText('science-ok', { timeout: 125000 });
+	await state('Python finished');
+	await expect(view.locator('canvas')).toHaveCount(2);
+	await expect(button('clean.xlsx')).toHaveCount(0);
+	await expect(button('report.json')).toHaveCount(0);
+	await expect(button('results.png')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Apply Changes', exact: true })).toHaveCount(0);
+	const tracedImage = page.waitForEvent('download');
+	await button('Download Figure 1').click();
+	const tracedPng = await readFile(await (await tracedImage).path());
+	expect(tracedPng.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+	console.log('Seven-library recording, tabular results, and two bounded PNGs with discarded writes', tracedStartup, Date.now() - tracedStarted, tracedPng.length);
+	await button('Close Project').click();
+	await expect(recorded).toHaveCount(0);
+	await button('Open Project').click();
+	await picker.getByText('Project tests', { exact: true }).click();
+	await expect(button('analysis.py')).toBeVisible();
 	const started = Date.now();
 	await start('analysis.py', ['data.csv'], true);
 	await state('Python running');
@@ -239,7 +329,6 @@ async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
 	await expect(view.locator('canvas')).toHaveCount(2);
 	const image = page.waitForEvent('download');
 	await button('Download Figure 1').click();
-	const { readFile } = await import('node:fs/promises');
 	const png = await readFile(await (await image).path());
 	expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
 	console.log('Seven libraries, cleaned spreadsheet, JSON and two PNG figures', Date.now() - started, 'ms', png.length, 'bytes');
