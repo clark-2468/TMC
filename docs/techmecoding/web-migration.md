@@ -1,12 +1,12 @@
 # TechMeCoding web migration
 
-**Phase 3 integrated · Phase 4 requires owner approval** | [Security evidence](web-python-security.md) · [Dependency triage](web-dependencies.md) | [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
+**Phase 3 integrated · Phase 4 in integration review** | [Security evidence](web-python-security.md) · [Dependency triage](web-dependencies.md) | [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
 
 The goal is to take a beginner from a prediction to a real, editable, multi-file Python project in a browser. Ordinary editing, execution, tracing and data analysis must work without local installation, an account, AI or uploading the project. Preserve desktop releases and real-tool instruction throughout. This document distinguishes the current baseline from proposals that need experiments and approval.
 
 ## Current integration
 
-The [Phase 3 checkpoint](web-phase-3-validation.md#merged-branch-verification) covers the five manual merges through [e8400400f384](https://github.com/clark-2468/TMC/commit/e8400400f3849e1ae08b395572d6aff6aca84914). It records the reviewed trees, hosted checks, reused builds and remaining release gates. The [compatibility matrix](web-compatibility.md#phase-3-integration) distinguishes integrated Chromium evidence from earlier experiments. The next decision concerns the [Phase 4 education assessment](web-phase-4-readiness.md). Tracing is a proposal. No implementation, release or hosting approval follows from this checkpoint.
+The Phase 3 implementation was integrated through `e8400400f384`. The owner merged its documentation in #29 at `386388498c0a` and approved the bounded Phase 4 tracing architecture. The Phase 4 review branches add opt-in lesson and project recording for the approved Chromium configuration. The owner will integrate the branches in order, then the actual merged tree requires verification. [Phase 3 checkpoint](web-phase-3-validation.md#merged-branch-verification) · [Phase 4 review](web-phase-4-validation.md) · [Phase 5 readiness](web-phase-5-readiness.md)
 
 ## Starting point
 
@@ -41,14 +41,14 @@ Keep feature PRs based on and targeted at `web-migration`. Before each task insp
 
 The owner accepted the Phase 2 results and approved the four decisions in the [original implementation plan](https://github.com/clark-2468/TMC/blob/2232559a09cda4297a186446628b7b3bed6c4bf7/docs/techmecoding/web-phase-3-plan.md). This supersedes its initial pending status. [Phase 3A](web-project-storage.md) introduces transactional storage and opt-in lesson autosave. [Phase 3B](web-project-files.md) adds the Browser Project view in Explorer, file editing and portable backups. [Phase 3C](web-project-python.md) introduces explicit selection and reviewed write-back. [Phase 3D](web-scientific-python.md) adds on-demand verified packages and bounded PNGs. [Phase 3E](web-phase-3-validation.md) records combined validation and the subsequent merge checks.
 
-Ordinary saves should proceed without repeated prompts. Require explicit authority for the runtime snapshot and confirmation for destructive changes, conflicts or overwriting unsaved work. Retain independent site isolation and use trusted, pinned on-demand assets. Keep unrelated dependency upgrades separate. Phase 4, public hosting, paid infrastructure and integration into main remain unapproved.
+Ordinary saves should proceed without repeated prompts. Require explicit authority for the runtime snapshot and confirmation for destructive changes, conflicts or overwriting unsaved work. Retain independent site isolation and use trusted, pinned on-demand assets. Keep unrelated dependency upgrades separate. Public hosting, paid infrastructure and integration into main require separate approval.
 
 ## Execution and project behaviour
 
 ### Run a draft or file
 
 1. Only an approved host can enable [browser Python](web-python-security.md). Preparation does not run a lesson. Each explicit run uses a fresh opaque frame and worker. Draft and editor actions send a single bounded source snapshot. [Run Project](web-project-python.md) uses a saved entry and the selected inputs. The host keeps project identity and private lesson progress local.
-2. A private port carries run-scoped, sequenced, bounded output and input events. JSPI handles interactive input. Stop discards the worker, and an external watchdog limits the run including prompts. The browser has no guaranteed hard heap ceiling. Trace batches and source-linked traceback navigation remain proposed.
+2. A private port carries run-scoped, sequenced, bounded output and input events. JSPI handles interactive input. Stop discards the worker, and an external watchdog limits the run including prompts. The browser has no guaranteed hard heap ceiling. The Phase 4 review adds versioned trace batches and checked snapshot line references.
 3. [Run with Libraries](web-scientific-python.md) loads the selected verified dependency set. The runtime cannot install arbitrary packages or fetch additional data. PNGs use a bounded, validated path to canvas. Project changes require review before a transactional save.
 
 ### Keep one project consistent
@@ -60,11 +60,9 @@ Ordinary saves should proceed without repeated prompts. Require explicit authori
 
 ### Teach from execution
 
-The [Phase 4 assessment](web-phase-4-readiness.md) describes the proposed recording model, security limits and approval gates.
+The owner approved the Phase 4 architecture after #29. The review implementation uses scoped, bounded CPython observations on the existing execution boundary. The review record describes the exact limits, unsupported operations and evidence. [Approved assessment](web-phase-4-readiness.md) · [Phase 4 validation](web-phase-4-validation.md)
 
-Preserve the v1 author frames against their original source. For live recording, extract the bounded Python event collection from desktop process and trace-file handling only after parity tests. Prototype `sys.settrace` on the pinned runtime. A line event describes state **before** execution. Author frames often describe results **after** it. Record call, line, return, yield and exception semantics against immutable source snapshots. Compare actual event sequences to the matching desktop CPython version. Test opcode-dependent return detection, caught exceptions, recursion, repeated loop lines, aliases and mutable containers. Do not invent events for native library internals.
-
-Start with the existing single-file validator and renderer. Desktop recording limits are 20,000 Python source characters, 200 events, 12 variables and eight in-file stack entries. The reader allows 40,000 UTF-16 units and the file read caps bytes at 2 MiB. Stop capture visibly at limits even if execution continues. Use bounded built-in previews without calling arbitrary object representations. Keep identity labels local to frames. Add a separate versioned recording format for multiple source IDs, distinct globals and locals, output offsets and truncation. Backwards playback only navigates recorded events. It cannot undo files or rewind the interpreter. Treat records from the untrusted runtime as untrusted data, never as grading proofs.
+The v1 author frames retain their original source. Recording uses a bounded `sys.settrace` observer in the pinned browser runtime and preserves the desktop process path. A line event describes state before the numbered line. Author frames can describe the effects after it. The versioned protocol carries checked source and invocation identities, local and global scopes, output offsets and truncation. Backwards playback visits historical observations. Stop terminates the worker. Exercise checking uses the existing lesson data independently of observations from learner code.
 
 ## Security and privacy review
 
@@ -111,4 +109,4 @@ The owner subsequently approved the [four Phase 3 decisions](web-phase-3-plan.md
 
 The original documentation checkpoint is `2232559a09cda4297a186446628b7b3bed6c4bf7`. Preserve the separate semver investigation. Both Phase 2 monitoring tasks are paused. No further evidence is required for the four confirmed Dependabot fixes.
 
-The Phase 3 sequence is complete. Resume from the verified merged tip above, compare any intervening changes and check the owner's decisions in the [readiness assessment](web-phase-4-readiness.md#decisions-for-the-owner). Maintain the separate semver work and keep desktop, credentials, public hosting, spending and main-branch changes outside this scope. Do not start Phase 4 without explicit approval.
+Integrate Phase 4 in PR order after owner review. Compare each squash with the recorded tree before reusing results, then validate the actual combined `web-migration` tip. Preserve the independent semver work and release approvals. The next implementation gate requires explicit approval of the Phase 5 assessment. [Phase 4 review evidence](web-phase-4-validation.md) · [Phase 5 approval decisions](web-phase-5-readiness.md#decisions-for-the-owner)

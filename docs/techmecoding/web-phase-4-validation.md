@@ -8,7 +8,7 @@ The owner approved Phase 4A–E with separate approval for material architecture
 
 ## Phase 4A · Single-file feasibility
 
-The loopback harness requests a recording of a fixed synthetic file. It uses the existing credential-free origin, opaque frame, private port and worker bootstrap. The production runner still accepts the Phase 3 execution requests only. The optional trace receiver checks the current run, sequence, phase, message shape, size and event count before delivering any event. The parent owns the deadline and termination.
+The feasibility loopback harness requested a recording of a fixed synthetic file. It used the existing credential-free origin, opaque frame, private port and worker bootstrap. The runner continued to accept the existing Phase 3 requests while the prototype ran separately. The optional trace receiver checked the current run, sequence, phase, message shape, size and event count before delivering any event. The parent retained the deadline and termination.
 
 ### Semantics
 
@@ -56,3 +56,69 @@ The recorder associates source IDs with compiled code objects. The project impor
 The workbench checks the existing run sequence and then accepts only the versioned recording events or a terminal, bounded PNG result. A recorded project cannot return a filesystem tree, prompt for write-back or publish a new revision. Temporary changes disappear with the worker. The approved PNG validator and canvas renderer serve both ordinary and recorded runs. A figure belongs to its run. It has no inferred source-line association. Project previews keep text and containers opaque, while bounded scalar observations and alias labels remain available. Scientific objects use opaque previews. Explicit programme output can still contain selected data.
 
 Chromium on the source workbench passed a selected nested package fixture with circular imports, distinct same.py paths, a caught cross-module exception, an outside-source gap and discarded writes. It also recorded the full scientific exercise covering all seven libraries, CSV cleaning, workbook creation and reopen, JSON processing and two figures. The PNG download was 23,906 bytes. The recording offered no Apply Changes and published none of the temporary files. Ordinary execution of the same scientific script subsequently offered reviewed write-back and produced the same PNG size. The two single observations took 13,579 and 15,062 ms to enter running, and 28,475 and 29,972 ms overall respectively. They include file and package picker actions. This order and cache state cannot establish a speed difference.
+
+## Phase 4D and 4E · Review and validation
+
+Each branch targets `web-migration`. Review and integrate the changes in order. On the #29 base `386388498c0afe976adb592160c39bb111cedfce`, the first three trial merge trees exactly matched the reviewed branches. Hosted Chromium, all three CodeQL analyses and the CodeQL aggregate passed at those heads.
+
+| Review | Head | Tree | Hosted evidence |
+| --- | --- | --- | --- |
+| [#30](https://github.com/clark-2468/TMC/pull/30) · `web/trace-feasibility` | `4821d7f1efc6486c0711d9e7eba7efeed36d57b1` | `7fd93f818a789dfc8be932ae872429aaaa26b4f4` | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50265397087) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50265397038) |
+| [#31](https://github.com/clark-2468/TMC/pull/31) · `web/trace-playback` | `be5811013ced671b82222bf2d7f5ef119d0a69b7` | `25db2aeb9a0d04d9394aa4f4d20d4d2c9772af4f` | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50266811274) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50266811246) |
+| [#32](https://github.com/clark-2468/TMC/pull/32) · `web/trace-projects` | `b9a4a067f18e7b8f7172a3d0955a002b033adfee` | `d1111ea2cc1f562d09a0bf751e5ffae35e56cec3` | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50268327266) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50268327304) |
+
+The cumulative executable and harness checkpoint is `aa715210d76a9b45e0260209edf140b37fcac6e5`, tree `d4d3580479ce2e7c297e6d132f8bd83ec72053ac`. The later documentation commit adds the evidence and the Phase 5 assessment.
+
+### Educational and compatibility evidence
+
+The existing lesson suite visits all five published v1 lessons, 13 steps, six exercises and 35 authored frames. It covers prediction, hints, feedback, draft retention and rejection of an invalid lesson version. Persistence tests save and reopen a synthetic lesson with its selected step, Unicode draft and selected answer. Project tests restore ZIP archives in the original and a fresh Chromium context. Recording tests inspect the pre-line state, selected source and output through live input and keyboard seeking, check reduced motion and stale source, and check Reset and navigation. Each test exercises synthetic data.
+
+In the source workbench the published score exercise kept its authored observations and correct feedback through two recordings of edited drafts. The first showed the current line while waiting for input and printed 9. The step retained its draft and answer after navigation while the recording cleared. The second printed 10 at a 740×820 viewport. The first test attempt hit two visible lesson editors after opening a split. The test now selects the published lesson by title.
+
+Teaching parity retains the existing author animations, desktop actions and grading semantics. Browser recording can show the observed learner line, sources and scope. Native process debugging, terminals, environments, system Git and the desktop trace-file route remain native workflows. Native coverage in this phase is the desktop recorder fixture on Linux with matching CPython. Windows and macOS desktop packages, screen readers, touch input and other browser engines require product-level validation.
+
+### Dependency and asset boundary
+
+The toolchain, manifests, lockfiles and independent semver record are unchanged. Frozen root, build and remote web installs passed in the hosted jobs. The standalone Claude installation evidence carries forward from the unchanged lock and policy used in the Phase 3 verification. The root lock has eight cross-spawn references resolving only to 6.0.10 and 7.1.2. The build lock has one reference resolving to 7.1.2, and the Claude lock resolves to 7.1.2. The Windows launch controls are unchanged.
+
+The staged runner bootstrap matches its CSP hash. Its HTML SHA-256 is `303616b6437e10d9c86974ff057876c0010f6af46e17ced1787f71807c144df1`. The 26 core and scientific asset files match the separately reviewed Phase 3 bytes. Checks verified all 21 wheel hashes, versions, provenance records, embedded licence notices and 5,306 archive member CRCs. The 16 MiB per-project-file limit and the policy for reviewed ordinary Run Project write-back are unchanged. [Phase 3 limits](web-phase-3-validation.md) · [Wheel and licence records](web-scientific-python.md#inventory)
+
+The disposable source test profile estimated 10,737,836,405 bytes of site quota with 418,165 bytes in use at the sampled project stage. Browser estimates do not promise capacity or prevent eviction. A fresh-context ZIP restore remains the verified recovery path. The current browser supplies no hard per-run Pyodide memory ceiling.
+
+### Performance observations
+
+Measurements on Linux Chromium 156.0.8078.79 with the two-CPU, 8 GiB workspace used verified loopback assets and the 46-observation parity fixture. Preparation includes runner and worker startup. Every run still starts a fresh worker. Millisecond results below use three alternating warm runs per mode and one sample for the other conditions.
+
+| Scenario | Preparation | First observation | Total | After preparation |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary, fresh context | 4,550 | — | 4,568 | 18 |
+| Recording, fresh context | 3,445 | 3,508 | 3,540 | 95 |
+| Ordinary, warm median | 3,043 | — | 3,064 | 18 |
+| Recording, warm median | 3,276 | 3,356 | 3,377 | 75 |
+| Recording, 4× throttled Chromium application renderer | 4,773 | 4,863 | 4,900 | 127 |
+
+The warm recording median added 57 ms after preparation. End-to-end times varied with browser startup. The 4× throttle applies to the application target. Its result cannot establish worker or real mobile-device performance. The 46 observations used five batches with at most 16 events each, 14,026 encoded payload bytes and 14,119 bytes in the harness representation. Headers and structured-clone allocation are outside those payload counts. The spin fixture stopped capture at 200 events. Its synthetic 300 ms watchdog terminated in 2 ms with 30 parent timer ticks. Prompt cancellation terminated in 6 ms and a fresh run recovered.
+
+The application renderer's collected JavaScript heap measured 608,964 bytes before the samples and 835,864 after seven runs. This delta includes retained application state and excludes separate worker and Wasm heaps. Sampled Chromium process-tree proportional memory peaked at 802,575 KiB in this harness and 1,752,957 KiB in the full source workbench suite. Neither number is an allocation ceiling. The source workbench processed 39 sequential seek actions in a median 0.125 ms and maximum 0.645 ms of synchronous handler and rendering work, excluding paint and physical input delay.
+
+The source scientific recording took 14,323 ms to reach running and 29,479 ms overall. The subsequent ordinary run took 14,396 and 28,150 ms, with the same 23,906-byte PNG export. These are single samples with picker automation and different cache states.
+
+### Reproduce and complete integration
+
+Use the pinned tools and frozen setup from the build record. The standalone trace test takes `--measure` for the additional cold, warm and CPU-throttled samples. Set `TMC_CPYTHON` for the native comparison and use the verified `TMC_PYODIDE` and `TMC_WHEELS` directories for local offline assets. The source harness can report missing optional CSS, test-resolver and language detection assets, and a deliberate failed preparation can cancel in-flight loopback requests. The packaged harness checks the actual production output separately.
+
+```sh
+pnpm run build-fast --client-only --force
+pnpm run typecheck-client
+pnpm run test-browser-no-install --browser chromium --run src/vs/workbench/contrib/techMeCoding/test/browser/projectFiles.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/projectStore.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/lesson.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/pythonTrace.test.ts
+node scripts/tmc-python/test.mts
+node scripts/tmc-python/trace.test.mts --measure
+node scripts/test-tmc-web.mts --sources --python
+node scripts/test-tmc-web.mts --sources
+GOMAXPROCS=2 GOMEMLIMIT=3000MiB NODE_OPTIONS=--max-old-space-size=4608 pnpm run gulp vscode-web-min
+node scripts/test-tmc-web.mts --python
+node scripts/test-tmc-web.mts
+node scripts/tmc-python/stage.mts https://app.example.invalid ../new-local-staging-directory
+```
+
+After each manual merge, verify the actual commit, parents, target and tree before running code. If a later branch needs reconciliation after a squash, retain the reviewed tree and incremental changes. Check the updated trial merge and relevant checks. After the final merge, inspect drift from the tested tree, reuse matching evidence, verify the merged security checks, stage the actual runner and repeat targeted packaged smoke tests. Phase 5 implementation requires its own approval. [Build record](web-build.md) · [Phase 5 assessment](web-phase-5-readiness.md)
