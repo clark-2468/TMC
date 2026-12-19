@@ -18,6 +18,7 @@ const lessons = resolve(import.meta.dirname, '../docs/techmecoding');
 const sources = process.argv.includes('--sources');
 const python = process.argv.includes('--python');
 const serve = process.argv.includes('--serve');
+const audit = process.argv.includes('--audit-ai');
 if (sources && serve) {
 	throw new Error('Manual serving is restricted to the packaged workbench');
 }
@@ -144,7 +145,7 @@ async function checkProject(page: Page) {
 	console.log('Reopened the saved step, exercise and Unicode draft after reload');
 }
 
-async function checkFiles(page: Page) {
+async function checkFiles(page: Page, freshPage: () => Promise<Page>) {
 	page.setDefaultTimeout(20000);
 	const view = page.locator('.tmc-project-files:visible');
 	const button = (name: string) => view.getByRole('button', { name, exact: true });
@@ -222,7 +223,7 @@ async function checkFiles(page: Page) {
 	console.log('Explorer import, rename, CSV autosave, individual download, ZIP restore and reload passed');
 
 	// A second browser context shares neither IndexedDB nor the session mount hint.
-	const fresh = await page.context().browser()!.newPage();
+	const fresh = await freshPage();
 	fresh.setDefaultTimeout(sources ? 180000 : 60000);
 	try {
 		await fresh.goto(page.url());
@@ -242,7 +243,7 @@ async function checkFiles(page: Page) {
 		expect(await readFile(await (await event).path())).toEqual(binary);
 		console.log('Verified ZIP recovery in a fresh browser context');
 	} finally {
-		await fresh.close();
+		await fresh.context().close();
 	}
 }
 
@@ -293,13 +294,35 @@ try {
 		const browser = await chromium.launch({ executablePath: process.env.TMC_CHROMIUM });
 		try {
 			console.log('Chromium', browser.version());
-			const page = await browser.newPage();
+			const blocked = new Set<string>();
+			const newPage = async () => {
+				const context = await browser.newContext();
+				if (audit) {
+					context.on('serviceworker', worker => blocked.add('Service worker ' + new URL(worker.url()).origin));
+					await context.route('**/*', async route => {
+						const origin = new URL(route.request().url()).origin;
+						const method = route.request().method();
+						if ((origin === url || origin === runtime?.runnerOrigin) && (method === 'GET' || method === 'HEAD')) {
+							await route.continue();
+						} else {
+							blocked.add(method + ' ' + origin);
+							await route.abort();
+						}
+					});
+					await context.routeWebSocket('**/*', socket => {
+						blocked.add('WebSocket ' + new URL(socket.url()).origin);
+						socket.close();
+					});
+				}
+				return context.newPage();
+			};
+			const page = await newPage();
 			page.setDefaultTimeout(sources ? 180000 : 60000);
 			const errors: string[] = [];
 			page.on('pageerror', error => errors.push(error.message));
 			if (runtime) {
 				const { checkPython } = await import('./tmc-python/workbench.mts');
-				await checkPython(page, url, (sources ? '/static/sources/' : '/static/build/') + entry, importInstructions, runtime);
+				await checkPython(page, url, (sources ? '/static/sources/' : '/static/build/') + entry, importInstructions, runtime, audit);
 			} else {
 				await page.goto(url);
 				await page.locator('.monaco-workbench').waitFor();
@@ -308,9 +331,14 @@ try {
 			const lesson = page.locator('.tmc-lesson:visible');
 			await expect(lesson.getByRole('button', { name: 'Run', exact: true })).toHaveCount(0);
 			await expect(lesson.getByRole('button', { name: 'Record Execution', exact: true })).toHaveCount(0);
-				await checkFiles(page);
+				await checkFiles(page, newPage);
 			}
 			expect(errors).toEqual([]);
+			if (audit) {
+				expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+				expect([...blocked]).toEqual([]);
+				console.log('Local-only browser audit passed without outbound requests, sockets or service workers');
+			}
 		} finally {
 			await browser.close();
 		}
