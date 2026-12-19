@@ -59,7 +59,7 @@ Chromium on the source workbench passed a selected nested package fixture with c
 
 ## Phase 4D and 4E · Review and validation
 
-Each branch targets `web-migration`. Review and integrate the changes in order. On the #29 base `386388498c0afe976adb592160c39bb111cedfce`, the first three trial merge trees exactly matched the reviewed branches. Hosted Chromium, all three CodeQL analyses and the CodeQL aggregate passed at those heads.
+Each branch targeted `web-migration`. On the #29 base `386388498c0afe976adb592160c39bb111cedfce`, the first three trial merge trees exactly matched the reviewed branches. Hosted Chromium, all three CodeQL analyses and the CodeQL aggregate passed at those heads. The merged-branch section records the later per-PR reconciliation and checks.
 
 | Review | Head | Tree | Hosted evidence |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ Each branch targets `web-migration`. Review and integrate the changes in order. 
 | [#31](https://github.com/clark-2468/TMC/pull/31) · `web/trace-playback` | `be5811013ced671b82222bf2d7f5ef119d0a69b7` | `25db2aeb9a0d04d9394aa4f4d20d4d2c9772af4f` | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50266811274) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50266811246) |
 | [#32](https://github.com/clark-2468/TMC/pull/32) · `web/trace-projects` | `b9a4a067f18e7b8f7172a3d0955a002b033adfee` | `d1111ea2cc1f562d09a0bf751e5ffae35e56cec3` | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50268327266) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50268327304) |
 
-The cumulative executable and harness checkpoint on `web/trace-parity` is `aa715210d76a9b45e0260209edf140b37fcac6e5`, tree `d4d3580479ce2e7c297e6d132f8bd83ec72053ac`. Subsequent documentation commits add the evidence and the Phase 5 assessment. Review it after #30–#32.
+The cumulative executable and harness checkpoint on `web/trace-parity` is `aa715210d76a9b45e0260209edf140b37fcac6e5`, tree `d4d3580479ce2e7c297e6d132f8bd83ec72053ac`. Subsequent documentation commits added the evidence and the Phase 5 assessment for #33.
 
 ### Educational and compatibility evidence
 
@@ -132,3 +132,60 @@ node scripts/tmc-python/stage.mts https://app.example.invalid ../new-local-stagi
 ```
 
 After each manual merge, verify the actual commit, parents, target and tree before running code. If a later branch needs reconciliation after a squash, retain the reviewed tree and incremental changes. Check the updated trial merge and relevant checks. After the final merge, inspect drift from the tested tree, reuse matching evidence, verify the merged security checks, stage the actual runner and repeat targeted packaged smoke tests. Phase 5 implementation requires its own approval. [Build record](web-build.md) · [Phase 5 assessment](web-phase-5-readiness.md)
+
+## Merged branch verification
+
+On 19 December 2026, GitHub confirmed that the owner had manually squash-merged #30 through #33 to `web-migration`. The four squashes form an unbroken single-parent chain from #29 at `386388498c0afe976adb592160c39bb111cedfce`. The final remote tip is `cea806ab17cc48b9346258b68a786db40cf27b17`.
+
+| PR | Actual reviewed head | Actual squash | Verified tree |
+| --- | --- | --- | --- |
+| [#30](https://github.com/clark-2468/TMC/pull/30) | `4821d7f1efc6486c0711d9e7eba7efeed36d57b1` | `6cbdf595db6887f0f662be7bd44cd9e8348fdbe8` | `7fd93f818a789dfc8be932ae872429aaaa26b4f4` |
+| [#31](https://github.com/clark-2468/TMC/pull/31) | `af40efd3396a7880785709990acbbbc7653e9472` | `8a65674d19b325232263c7b2ac76330d3e34e339` | `25db2aeb9a0d04d9394aa4f4d20d4d2c9772af4f` |
+| [#32](https://github.com/clark-2468/TMC/pull/32) | `ba1baa14cc65b8bdb3f884346b4337356fff010e` | `72a8b75f036007c9363167918664196edb90ff58` | `d1111ea2cc1f562d09a0bf751e5ffae35e56cec3` |
+| [#33](https://github.com/clark-2468/TMC/pull/33) | `58c70311a7c14bed28e5f8349e33322051351fdd` | `cea806ab17cc48b9346258b68a786db40cf27b17` | `3502fb937e9a998fdda3e04034527175806ec420` |
+
+The three reconciliations kept the reviewed trees and incremental patches byte for byte. The final squash has an empty diff against the cumulative reviewed head `1370fba721babc417b83a86ef5412630aa193b2c` and the final trial merge `54aeb02091bae314df5032f668be0c9bcad661ee`. It differs from the executable checkpoint only under `docs/techmecoding`. Dependency manifests, lockfiles, Windows launch safeguards and the independent semver record remain as reviewed.
+
+| PR | Passed checks on the final PR head | Post-merge workflow at the squash |
+| --- | --- | --- |
+| #30 | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50265397087) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50265397038) | [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50329174028) |
+| #31 | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50329460051) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50329459973) | [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50493862421) |
+| #32 | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50493999308) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50493999329) | [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50500407090) |
+| #33 | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50500532536) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50500532491) | [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50513304572) |
+
+All five checks passed on each final PR head, including the browser suite, the three CodeQL language jobs and the aggregate check. The dedicated Chromium workflow runs on pull requests. CodeQL is the only GitHub Actions push workflow recorded for these four squash commits. The linked post-merge runs show the three language jobs for each actual squash.
+
+### Tests on the merged checkout
+
+Used Node 24.22.1, pnpm 12.16.0, Linux Chromium 156.0.8078.79 and native CPython 3.14.2. The exact executable and dependency inputs justify carrying forward strict and full client type checking, targeted lint, 34 browser unit tests, 66 build regressions, source Chromium and the minified build. The retained package embeds `aa715210d76a9b45e0260209edf140b37fcac6e5`. The browser and security harnesses ran from the merged revision. The documentation review changes only Markdown.
+
+The restaged runner and retained workbench have a byte-identical 2,351-file inventory at 294,834,990 bytes. Its SHA-256 is `a31e5c480c805e5edfbc4e6944ef82ad3accb4ac1dee3802fc203133f93c723b`. The largest asset remains 25,159,994 bytes, with 1,054,406 bytes below 25 MiB. The runner HTML hash is `303616b6437e10d9c86974ff057876c0010f6af46e17ced1787f71807c144df1`. The fresh stage matched its CSP script hash, isolation headers, all 26 runtime asset hashes and all 21 wheel pins, provenance records and embedded licences. The archive checks validated 5,306 member CRCs. The root, build and Claude cross-spawn pins still resolve to the approved 6.0.10 and 7.1.2 sets.
+
+The standalone isolation suite passed its integrity, origin, network and storage restriction, message validation, input, output limit, timeout, termination and recovery checks. Native CPython and Pyodide again matched all 46 structured observations, and the desktop helper matched event kinds and lines on the fixed Linux fixture. The trace limit stopped capture at 200 events. Prompt cancellation took 45 ms and the synthetic watchdog termination took 191 ms on this run. The parent stayed responsive with 24 timer ticks during the spin.
+
+The packaged opt-in run passed the authored example and edited learner recording with live input, feedback, draft retention, navigation and narrow layout. It also passed Stop and recovery, selected project imports, CSV, reviewed write-back, failure rollback, nested and circular imports, distinct source identities, cross-module exceptions, explicit gaps and discarded recording writes. The seven-library recording and ordinary run processed the tabular fixtures and each exported a 23,906-byte PNG. The deliberate unavailable-asset fixture returned HTTP 503 and recovered on reset. The optional language-detection asset returned its previously observed HTTP 404.
+
+The unconfigured package passed all five lessons, the 13 steps, six exercises and 35 authored frames. It rejected an unsupported lesson version, restored a saved step, draft and answer after reload, and recovered exact project data from ZIP in a fresh context. The assertions confirmed that Run and Record Execution were unavailable.
+
+### Merged performance sample
+
+The same paired harness used three alternating warm pairs and one sample for the other conditions. Times are in milliseconds.
+
+| Scenario | Preparation | First observation | Total | After preparation |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary, fresh context | 7,185 | — | 7,231 | 46 |
+| Recording, fresh context | 7,512 | 7,588 | 7,621 | 109 |
+| Ordinary, warm median | 8,643 | — | 8,675 | 32 |
+| Recording, warm median | 8,389 | 8,490 | 8,525 | 142 |
+| Recording, 4× throttled Chromium application renderer | 8,283 | 8,487 | 8,533 | 250 |
+
+The warm recording added 110 ms after preparation in this small sample. The payload remained 14,026 encoded bytes in five batches. Peak sampled Chromium process-tree proportional memory was 759,131 KiB in the standalone suite. The app renderer's collected JavaScript heap rose from 608,964 to 835,732 bytes across the seven samples and excludes worker and Wasm heaps. Startup was slower than in the earlier run despite exact executable and asset equivalence. The two samples show variability across sessions. A controlled repeat with more samples is needed before setting latency targets or attributing the difference.
+
+The packaged seven-library recording reached running in 33,038 ms and completed in 68,319 ms. The following ordinary run took 36,690 ms and 80,356 ms. These single samples include picker automation and differing cache states. The 39 sequential seek actions used 0.190 ms median and 1.070 ms maximum synchronous handler and render time. Paint and physical input delay are outside that measurement. Peak sampled Chromium process-tree proportional memory was 1,399,341 KiB across the packaged opt-in suite.
+
+### Remaining limitations
+
+- The verified configuration uses an explicitly enabled, isolated host and Linux Chromium. Firefox, WebKit, real mobile hardware, screen readers, touch input, fresh Windows and macOS packages, production HTTPS headers and actual hosting remain unverified.
+- Selected Python source and bounded observations cover learner-level calls. Compiled library internals, interactive breakpoints and stable cross-event object identities require separate work. Learner code can affect the observations it produces. Recordings remain ephemeral and separate from assessment, persistence and AI.
+- The watchdog and application limits bound admitted data and execution time. Browser allocation, message cloning, Wasm memory and storage eviction retain residual risks. ZIP restore in a fresh context was tested. Browser restart and eviction recovery need separate evidence.
+- Public deployment, production hosting, spending, merging into `main` and implementing Phase 5 require their own approvals. Continue to track the semver recommendation independently. [Compatibility matrix](web-compatibility.md) · [Phase 5 readiness](web-phase-5-readiness.md)

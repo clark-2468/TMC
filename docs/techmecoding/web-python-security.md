@@ -4,17 +4,17 @@
 
 **Decision 04 approved for gated hosts only.** The initial synthetic experiment at `8d8fa658c65` preceded workbench integration. Evidence is limited to Linux Chromium 156.0.8078.79. There is no deployed origin, user content, server execution, account or shared secret. Recheck containment before widening the audience, adding packages or connecting persistence.
 
-## Integrated scope through Phase 3
+## Integrated scope through Phase 4
 
-The Phase 3 merged checkpoint includes the approved snapshot bridge and scientific packages. The Phase 2 findings below describe the original single-source path. Project execution is a separate, explicit action. The owner later approved an isolated and opt-in recording mode. Its review evidence is recorded separately. [Phase 3 merge](web-phase-3-validation.md#merged-branch-verification) · [Phase 4 threat review](web-phase-4-readiness.md#security-and-privacy) · [Trace protocol and verification](web-phase-4-validation.md)
+The Phase 3 checkpoint integrates the approved snapshot bridge and scientific packages. Project execution is a separate, explicit action. The owner then approved opt-in recording and manually merged it into `web-migration` through `cea806ab17cc48b9346258b68a786db40cf27b17`. The earlier findings below cover the original single-source path. [Phase 3 merge](web-phase-3-validation.md#merged-branch-verification) · [Phase 4 threat review](web-phase-4-readiness.md#security-and-privacy) · [Merged trace verification](web-phase-4-validation.md#merged-branch-verification)
 
-### Phase 4 recording review
+### Phase 4 recording boundary
 
-The review candidate routes version 3 recording batches through the existing per-run private port. Sender, run sequence, ordinal, event shape, source reference, stack, binding and total limits are checked before a batch reaches the view. The parent retains the external watchdog. The worker uses the same opaque frame, disposable execution context, asset verification, input and deny-by-default network and storage policy as ordinary execution.
+The merged workbench routes version 3 recording batches through the existing per-run private port. The receiver checks the sender, run sequence, ordinal, event shape, source reference, stack, bindings and total limits before a batch reaches the view. The parent retains the external watchdog. The worker uses the same opaque frame, disposable execution context, asset verification, input and deny-by-default network and storage policy as ordinary execution.
 
 The view treats observations as untrusted plain text for education. Recording cannot publish a filesystem result, grade an exercise or act on a learner's behalf. The selected source snapshot and transient observations clear with the recording. They have no persistence, archive, telemetry or AI route. Temporary project writes remain inside the worker. Untrusted code can influence its own observations. Worker termination and accepted message budgets provide bounded application-level handling while browser allocation and structured cloning retain residual memory risk.
 
-| Boundary | Verification on the reviewed tree | Remaining trust assumption |
+| Boundary | Verification on the merged tree | Remaining trust assumption |
 | --- | --- | --- |
 | Host and execution site | Gate checks, disabled-host lessons, separate loopback sites, opaque origin, cross-origin isolation, JSPI, Trusted Types and CSP. The shipped runner hash matches the staged header. | Operators must verify independent HTTPS sites, credential isolation, headers, no redirects and no execution-site service workers. |
 | Worker and messages | Network, socket, script and storage probes, nested worker denial, malformed messages, authority tests, output limits, deadline, Stop and a subsequent clean run. | A hostile worker can forge a value or omit events. Cloning happens before validation. |
