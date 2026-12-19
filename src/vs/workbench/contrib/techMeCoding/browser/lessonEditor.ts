@@ -13,6 +13,7 @@ import { generateUuid } from '../../../../base/common/uuid.js';
 import { CodeEditorWidget } from '../../../../editor/browser/widget/codeEditor/codeEditorWidget.js';
 import { ITextModel } from '../../../../editor/common/model.js';
 import { ILanguageService } from '../../../../editor/common/languages/language.js';
+import { Range } from '../../../../editor/common/core/range.js';
 import { IModelService } from '../../../../editor/common/services/model.js';
 import { localize } from '../../../../nls.js';
 import { IEditorOptions } from '../../../../platform/editor/common/editor.js';
@@ -26,11 +27,14 @@ import { IEditorOpenContext } from '../../../common/editor.js';
 import { EditorInput } from '../../../common/editor/editorInput.js';
 import { IEditorGroup } from '../../../services/editor/common/editorGroupsService.js';
 import { IEditorService, SIDE_GROUP } from '../../../services/editor/common/editorService.js';
+import { IBrowserWorkbenchEnvironmentService } from '../../../services/environment/browser/environmentService.js';
 import { Lesson } from './lesson.js';
 import { LessonExerciseState, renderLessonExercise } from './lessonExercise.js';
 import { LessonProject, projectFailure } from './lessonProject.js';
 import { renderLessonTrace } from './lessonTrace.js';
 import { LessonTutor } from './lessonTutor.js';
+import { lessonSelectionLimit } from './localLessonModel.js';
+import { LocalLessonTutor } from './localLessonTutor.js';
 import { IPythonExecutionService } from './pythonExecution.js';
 import { PythonRecordingView } from './pythonRecordingView.js';
 import './media/lessonEditor.css';
@@ -135,7 +139,8 @@ export class LessonEditor extends EditorPane {
 	private readonly controls = this._register(new DisposableStore());
 	private root!: HTMLElement;
 	private stepHeading: HTMLHeadingElement | undefined;
-	private readonly tutor: LessonTutor;
+	private readonly tutor?: LessonTutor;
+	private readonly localTutor?: LocalLessonTutor;
 
 	constructor(
 		group: IEditorGroup,
@@ -148,9 +153,14 @@ export class LessonEditor extends EditorPane {
 		@IEditorService private readonly editorService: IEditorService,
 		@IQuickInputService private readonly prompts: IQuickInputService,
 		@IPythonExecutionService private readonly execution: IPythonExecutionService,
+		@IBrowserWorkbenchEnvironmentService environment: IBrowserWorkbenchEnvironmentService,
 	) {
 		super(LessonEditor.ID, group, telemetryService, themeService, storageService);
-		this.tutor = instantiationService.createInstance(LessonTutor);
+		if (!isWeb) {
+			this.tutor = instantiationService.createInstance(LessonTutor);
+		} else if (environment.options?.tmcLessonAI === 'mock') {
+			this.localTutor = instantiationService.createInstance(LocalLessonTutor);
+		}
 	}
 
 	protected override createEditor(parent: HTMLElement): void {
@@ -282,7 +292,16 @@ export class LessonEditor extends EditorPane {
 		}, { isSimpleWidget: true }));
 		const draft = input.getDraft(stepIndex, this.modelService, this.languageService);
 		editor.setModel(draft);
-		this.tutor.render(instructions, step, () => draft.getValue(), this.controls);
+		this.tutor?.render(instructions, step, () => draft.getValue(), this.controls);
+		this.localTutor?.render(instructions, lesson.objective, step, draft, () => {
+			const selection = editor.getSelection();
+			if (!selection || selection.isEmpty()) {
+				return undefined;
+			}
+			const start = selection.getStartPosition();
+			const endOffset = Math.min(draft.getOffsetAt(selection.getEndPosition()), draft.getOffsetAt(start) + lessonSelectionLimit + 1);
+			return draft.getValueInRange(Range.fromPositions(start, draft.getPositionAt(endOffset)));
+		}, this.controls);
 
 		const actions = dom.append(code, dom.$('.tmc-navigation'));
 		if (this.execution.enabled) {

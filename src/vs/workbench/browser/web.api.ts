@@ -151,6 +151,9 @@ export interface IWorkbenchConstructionOptions {
 	/** Trusted host opt-in. The runner must be a dedicated credential-free site. */
 	readonly tmcPython?: { readonly appOrigin: string; readonly runnerOrigin: string };
 
+	/** Trusted web host opt-in for the in-process TMC lesson model mock. */
+	readonly tmcLessonAI?: 'mock';
+
 	//#region Connection related configuration
 
 	/**

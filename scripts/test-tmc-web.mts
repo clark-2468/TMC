@@ -18,7 +18,8 @@ const lessons = resolve(import.meta.dirname, '../docs/techmecoding');
 const sources = process.argv.includes('--sources');
 const python = process.argv.includes('--python');
 const serve = process.argv.includes('--serve');
-const audit = process.argv.includes('--audit-ai');
+const mockAI = process.argv.includes('--mock-ai');
+const audit = mockAI || process.argv.includes('--audit-ai');
 if (sources && serve) {
 	throw new Error('Manual serving is restricted to the packaged workbench');
 }
@@ -60,6 +61,7 @@ async function checkLessons(page: Page) {
 		await importInstructions(page, file, contents);
 		await expect(editor.locator('h1')).toHaveText(lesson.title);
 		await expect(button('Record Execution')).toHaveCount(0);
+		await expect(button('Ask local tutor')).toHaveCount(0);
 		for (const [index, step] of lesson.steps.entries()) {
 			if (index > 0) {
 				await button('Next step').click();
@@ -250,6 +252,16 @@ async function checkFiles(page: Page, freshPage: () => Promise<Page>) {
 await access(join(location, entry));
 const app = await createApp({ build: { type: sources ? 'sources' : 'static', location }, esm: true, coi: python });
 const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(true), available: false, runnerOrigin: '' } : undefined;
+if (mockAI) {
+	app.middleware.unshift(async (context: { path: string; body: string }, next: () => Promise<void>) => {
+		await next();
+		if (context.path === '/') {
+			const flag = 'tmcLessonAI: "mock"';
+			context.body = context.body.replace('...config,', '...config, ' + flag + ',');
+			expect(context.body).toContain(flag);
+		}
+	});
+}
 if (runtime) {
 	// Configure the real loopback response so Chromium can classify both sites correctly.
 	app.middleware.unshift(async (context: { path: string; body: string }, next: () => Promise<void>) => {
@@ -320,7 +332,12 @@ try {
 			page.setDefaultTimeout(sources ? 180000 : 60000);
 			const errors: string[] = [];
 			page.on('pageerror', error => errors.push(error.message));
-			if (runtime) {
+			if (mockAI) {
+				await page.goto(url);
+				await page.locator('.monaco-workbench').waitFor();
+				const { checkLocalTutor } = await import('./tmc-ai/workbench.mts');
+				await checkLocalTutor(page, importInstructions);
+			} else if (runtime) {
 				const { checkPython } = await import('./tmc-python/workbench.mts');
 				await checkPython(page, url, (sources ? '/static/sources/' : '/static/build/') + entry, importInstructions, runtime, audit);
 			} else {

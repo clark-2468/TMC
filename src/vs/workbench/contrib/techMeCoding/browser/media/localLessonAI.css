@@ -1,0 +1,15 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.tmc-local-ai-selection {
+	display: block;
+	margin-top: 8px;
+}
+
+.dialog-message-container:has(.tmc-local-ai-preview) .dialog-message-detail {
+	max-height: 40vh;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}

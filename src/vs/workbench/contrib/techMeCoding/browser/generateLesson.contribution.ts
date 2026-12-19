@@ -4,8 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { CancellationTokenSource } from '../../../../base/common/cancellation.js';
+import { isWeb } from '../../../../base/common/platform.js';
 import { localize, localize2 } from '../../../../nls.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
+import { IsWebContext } from '../../../../platform/contextkey/common/contextkeys.js';
 import { IDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
@@ -31,10 +33,14 @@ registerAction2(class extends Action2 {
 			title: localize2('generateLesson', "Generate Python Lesson"),
 			category: localize2('techMeCoding', "TechMeCoding"),
 			f1: true,
+			precondition: IsWebContext.negate(),
 		});
 	}
 
 	override async run(accessor: ServicesAccessor): Promise<void> {
+		if (isWeb) {
+			return;
+		}
 		const quickInput = accessor.get(IQuickInputService);
 		const notifications = accessor.get(INotificationService);
 		const dialog = accessor.get(IDialogService);
