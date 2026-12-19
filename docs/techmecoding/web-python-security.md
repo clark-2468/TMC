@@ -6,7 +6,13 @@
 
 ## Integrated scope through Phase 3
 
-The [merged checkpoint](web-phase-3-validation.md#merged-branch-verification) includes the approved snapshot bridge and scientific packages. The Phase 2 findings below describe the original single-source path. Project execution is a separate, explicit action. Live tracing has no approved message type, access to project files or permission to persist or transmit values. See the [Phase 4 threat review](web-phase-4-readiness.md#security-and-privacy).
+The Phase 3 merged checkpoint includes the approved snapshot bridge and scientific packages. The Phase 2 findings below describe the original single-source path. Project execution is a separate, explicit action. The owner later approved an isolated and opt-in recording mode. Its review evidence is recorded separately. [Phase 3 merge](web-phase-3-validation.md#merged-branch-verification) · [Phase 4 threat review](web-phase-4-readiness.md#security-and-privacy) · [Trace protocol and verification](web-phase-4-validation.md)
+
+### Phase 4 recording review
+
+The review candidate routes version 3 recording batches through the existing per-run private port. Sender, run sequence, ordinal, event shape, source reference, stack, binding and total limits are checked before a batch reaches the view. The parent retains the external watchdog. The worker uses the same opaque frame, disposable execution context, asset verification, input and deny-by-default network and storage policy as ordinary execution.
+
+The view treats observations as untrusted plain text for education. Recording cannot publish a filesystem result, grade an exercise or act on a learner's behalf. The selected source snapshot and transient observations clear with the recording. They have no persistence, archive, telemetry or AI route. Temporary project writes remain inside the worker. Untrusted code can influence its own observations. Worker termination and accepted message budgets provide bounded application-level handling while browser allocation and structured cloning retain residual memory risk.
 
 | Boundary | Verification on the reviewed tree | Remaining trust assumption |
 | --- | --- | --- |

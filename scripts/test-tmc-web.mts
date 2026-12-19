@@ -305,7 +305,9 @@ try {
 				await page.locator('.monaco-workbench').waitFor();
 				await checkLessons(page);
 				await checkProject(page);
-				await expect(page.locator('.tmc-lesson:visible').getByRole('button', { name: 'Run', exact: true })).toHaveCount(0);
+			const lesson = page.locator('.tmc-lesson:visible');
+			await expect(lesson.getByRole('button', { name: 'Run', exact: true })).toHaveCount(0);
+			await expect(lesson.getByRole('button', { name: 'Record Execution', exact: true })).toHaveCount(0);
 				await checkFiles(page);
 			}
 			expect(errors).toEqual([]);

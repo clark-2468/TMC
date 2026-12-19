@@ -2,7 +2,7 @@
 
 17 December 2026 · [Integrated baseline](web-phase-3-validation.md#merged-branch-verification) · [Compatibility](web-compatibility.md) · [Requirements](../TMC_REQUIREMENTS.md) · [Security](web-python-security.md)
 
-**Recommendation.** Approve a small, opt-in single-file recording experiment first. The existing workbench and isolated Python runtime are suitable for testing the design. Live tracing, multi-file playback and scientific inspection still need implementation and evidence. No Phase 4 code, trace protocol, dependency, deployment or expanded permission is included here.
+The owner approved this proposed architecture after manually integrating #29. The assessment below records the design at approval. See the review evidence for the implementation, tests and remaining release limitations. [Phase 4 validation](web-phase-4-validation.md)
 
 ## What the learner should see
 

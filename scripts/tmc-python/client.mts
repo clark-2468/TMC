@@ -18,6 +18,8 @@ export interface IResult {
 	trace: TraceBatch[];
 	traceEnd?: TraceEnd;
 	firstEvent?: number;
+	traceWireBytes: number;
+	largestBatch: number;
 }
 
 // Executed in the synthetic application page. One sandbox and port per run.
@@ -54,7 +56,7 @@ export async function exercise(options: {
 	}
 	const { port1: port, port2 } = new MessageChannel();
 	return new Promise((resolve) => {
-		const result: IResult = { status: '', stdout: '', stderr: '', events: [], startup: 0, elapsed: 0, ticks: 0, termination: -1, trace };
+		const result: IResult = { status: '', stdout: '', stderr: '', events: [], startup: 0, elapsed: 0, ticks: 0, termination: -1, trace, traceWireBytes: 0, largestBatch: 0 };
 		let connected = false;
 		let deadline = window.setTimeout(() => finish('load timeout'), 60000);
 		const heartbeat = window.setInterval(() => result.ticks++, 10);
@@ -104,6 +106,11 @@ export async function exercise(options: {
 		port.onmessage = event => {
 			try {
 				const { type, text } = validate(event.data, event.ports);
+				if (type === 'trace') {
+					const batch = trace[trace.length - 1];
+					result.traceWireBytes += new TextEncoder().encode(event.data.text).byteLength;
+					result.largestBatch = Math.max(result.largestBatch, batch.events.length);
+				}
 				result.events.push(String(type));
 				if (type === 'ready') {
 					result.startup = Math.round(performance.now() - start);

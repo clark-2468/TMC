@@ -12,7 +12,7 @@ Phase 2 validation covered the merged workbench at `04ef21bbd96` in Linux Chromi
 
 [Verified at e8400400f384](web-phase-3-validation.md#merged-branch-verification) on 17 December 2026. The final tree matches the tested #28 head. The integrated evidence covers Linux Chromium, synthetic browser-local projects and an explicitly configured execution site. A fresh browser context tested portable recovery. A browser process restart and storage eviction remain distinct tests.
 
-The [education assessment](web-phase-4-readiness.md) is a proposal. Current browser playback shows supplied examples. The desktop recorder and the standalone Pyodide trace probe do not establish live web tracing.
+The owner approved the Phase 4 assessment after #29. The evidence below labels recording as a review candidate until verification on the merged branch. The integrated Phase 3 checkpoint provides supplied examples. [Approved assessment](web-phase-4-readiness.md) · [Phase 4 validation](web-phase-4-validation.md)
 
 ## Learning and IDE requirements
 
@@ -30,9 +30,10 @@ The [education assessment](web-phase-4-readiness.md) is a proposal. Current brow
 | §3 · Per-step drafts and progress | Partially supported | Temporary by default. [Browser projects](web-project-storage.md) restore a saved step, draft and exercise after reload and explicit reopen in Chromium. Automatic reload depends on workbench editor restoration. |
 | §5 · Example line highlighting, captions and manual stepping | Fully supported | Checked all 35 frame positions and captions plus backwards navigation in Chromium. |
 | §§3–5 · Diagrams, data structures and accessible playback | Partially supported | Text, highlighted code, value changes and captions. Test accessible motion controls, keyboard, contrast, screen readers, non-colour cues and structural diagrams. |
-| §5 · Author examples versus recorded playback | Partially supported | Distinct labels, original source, seek, forward/back, play, pause and replay controls. Recorded-data reader tested separately. Verify timer, output and seek behaviour. |
-| §§5, 9 · Real browser recording, execution line, variables and changes | Not yet implemented | Port bounded CPython capture. Compare line timing, repeated lines and changed values with desktop fixtures. |
-| §5 · Calls, stack, globals, locals, conditionals, loops, returns, yields, exceptions and aliases | Not yet implemented | Desktop samples file-local frames and references. Distinguish pre-line values and returns, add explicit global scope and multi-file source mapping. |
+| §5 · Author examples versus recorded playback | Partially supported | Phase 4 candidate keeps authored example frames on the original source and adds a memory-only recording with its own source, streams, seek, forward/back, speed, reduced motion and live-follow controls. |
+| §§5, 9 · Real browser recording, execution line, variables and changes | Partially supported | Phase 4 candidate in opted-in Linux Chromium. Pre-line observations, bounded values, stable captured source and stale indication. Disabled hosts retain example playback. |
+| §5 · Calls, stack, globals, locals, conditionals, loops, returns, yields, exceptions and aliases | Partially supported | Phase 4 candidate matches 46 native CPython 3.14.2 observations. Stack, scopes and aliases are bounded. Generator resumes start a new segment. Aliases are scoped to one observation. |
+| §5 · Multi-file and scientific recordings | Partially supported | Selected-source stack and highlighting passed in the Phase 4 candidate. Native and vectorised code are visible at learner call boundaries. Opaque scientific values, explicit gaps and validated PNGs. |
 | §§2, 9 · Run snippet, full file, multi-file module and unit tests | Partially supported | Opted-in hosts run one Python draft or active Python text model snapshot. Run Project imported a selected local module, parsed CSV and passed a unittest assertion. Selected snippets, test discovery and full unittest exit handling remain open. |
 | §§2, 3, 9 · Output, errors, traceback and interactive input | Partially supported | In-memory output editor, bounded streams, JSPI input and Python errors. Chromium regression coverage includes learner variables called `sys`, `ask` and `run_sync`. No source links or non-isolated fallback. |
 | §9 · Runtime progress, interrupt, stop, restart and memory limits | Partially supported | Progress, retry, Stop, deadline and fresh worker. Worker termination cannot enforce a hard memory cap. |
