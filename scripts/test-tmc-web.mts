@@ -20,11 +20,52 @@ const python = process.argv.includes('--python');
 const serve = process.argv.includes('--serve');
 const mockAI = process.argv.includes('--mock-ai');
 const audit = mockAI || process.argv.includes('--audit-ai');
+const measureStartup = process.argv.includes('--measure-startup');
 if (sources && serve) {
 	throw new Error('Manual serving is restricted to the packaged workbench');
 }
+if (measureStartup && (sources || serve || python || audit)) {
+	throw new Error('Measure startup on the default packaged workbench without routing or developer options');
+}
 const location = resolve(import.meta.dirname, sources ? '..' : '../../vscode-web');
 const entry = 'out/vs/workbench/workbench.web.main.internal.js';
+
+async function measureWorkbenchStartup(url: string) {
+	const browser = await chromium.launch({ executablePath: process.env.TMC_CHROMIUM });
+	try {
+		console.log('Chromium', browser.version());
+		for (let sample = 1; sample <= 20; sample++) {
+			const context = await browser.newContext();
+			try {
+				const page = await context.newPage();
+				for (const cache of ['fresh', 'reload']) {
+					const started = performance.now();
+					if (cache === 'fresh') {
+						await page.goto(url, { waitUntil: 'domcontentloaded' });
+					} else {
+						await page.reload({ waitUntil: 'domcontentloaded' });
+					}
+					await page.locator('.monaco-workbench').waitFor();
+					const shellMs = performance.now() - started;
+					const bytes = await page.evaluate(() => {
+						const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')] as PerformanceResourceTiming[];
+						return entries.filter(entry => new URL(entry.name).origin === window.location.origin)
+							.reduce((totals, entry) => ({
+								transfer: totals.transfer + entry.transferSize,
+								encoded: totals.encoded + entry.encodedBodySize,
+								decoded: totals.decoded + entry.decodedBodySize,
+							}), { transfer: 0, encoded: 0, decoded: 0 });
+					});
+					console.log('Workbench startup', JSON.stringify({ sample, cache, shellMs, ...bytes }));
+				}
+			} finally {
+				await context.close();
+			}
+		}
+	} finally {
+		await browser.close();
+	}
+}
 
 /** Exercise the real import command with a browser file handle in a disposable profile. */
 async function importInstructions(page: Page, name: string, contents: string) {
@@ -302,6 +343,8 @@ try {
 	if (serve) {
 		console.log('Open', url, 'and press Ctrl+C here to stop.');
 		await once(process, 'SIGINT');
+	} else if (measureStartup) {
+		await measureWorkbenchStartup(url);
 	} else {
 		const browser = await chromium.launch({ executablePath: process.env.TMC_CHROMIUM });
 		try {

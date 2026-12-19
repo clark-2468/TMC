@@ -101,12 +101,12 @@ try {
 		const errors: string[] = [];
 		page.on('pageerror', error => errors.push(error.name));
 		await page.goto(server.origin);
-		const run = async (fixture: keyof typeof fixtures, trace = true, stop = false, timeout?: number, target: Page = page) => {
+		const run = async (fixture: keyof typeof fixtures, trace = true, stop = false, timeout?: number, target: Page = page, sample?: { cache: string; number: number }) => {
 			const result = await target.evaluate(options => (window as unknown as { exercise: typeof exercise }).exercise(options),
 				{ fixture, manifest, runtime: server.runtime, lines: trace ? fixtures[fixture].split('\n').length : undefined, stop, timeout });
 			assert.ok(result.termination >= 0, 'Missing termination acknowledgement');
 			console.log(fixture, trace ? 'recorded' : 'ordinary', result.status, JSON.stringify({
-				startupMs: result.startup, totalMs: result.elapsed, firstEventMs: result.firstEvent,
+				sample, startupMs: result.startup, totalMs: result.elapsed, firstEventMs: result.firstEvent, firstOutputMs: result.firstOutput,
 				terminationMs: result.termination, ticks: result.ticks,
 				batches: result.trace.length, events: result.trace.reduce((sum, batch) => sum + batch.events.length, 0),
 				traceWireBytes: result.traceWireBytes, largestBatch: result.largestBatch, traceBytes: Buffer.byteLength(JSON.stringify(result.trace)),
@@ -157,6 +157,23 @@ try {
 		assert.deepEqual(server.blocked, []);
 		assert.deepEqual(errors, []);
 		if (process.argv.includes('--measure')) {
+			const checkSample = async (measured: Page, trace: boolean, cache: string, sample: number) => {
+				const result = await run('trace', trace, false, undefined, measured, { cache, number: sample });
+				assert.equal(result.stdout, '3\n');
+				assert.equal(result.status, 'done');
+			};
+			for (let sample = 1; sample <= 20; sample++) {
+				for (const trace of sample % 2 ? [false, true] : [true, false]) {
+					const context = await browser.newContext();
+					try {
+						const measured = await context.newPage();
+						await measured.goto(server.origin);
+						await checkSample(measured, trace, 'fresh context', sample);
+					} finally {
+						await context.close();
+					}
+				}
+			}
 			const profile = await browser.newContext();
 			try {
 				const measured = await profile.newPage();
@@ -166,11 +183,9 @@ try {
 				const before = (await cdp.send('Runtime.getHeapUsage')).usedSize;
 				const cold = await run('trace', true, false, undefined, measured);
 				assert.equal(cold.status, 'done');
-				for (let i = 0; i < 3; i++) {
-					for (const trace of i % 2 ? [true, false] : [false, true]) {
-						const sample = await run('trace', trace, false, undefined, measured);
-						assert.equal(sample.stdout, '3\n');
-						assert.equal(sample.status, 'done');
+				for (let sample = 1; sample <= 20; sample++) {
+					for (const trace of sample % 2 ? [false, true] : [true, false]) {
+						await checkSample(measured, trace, 'reused context', sample);
 					}
 				}
 				await cdp.send('HeapProfiler.collectGarbage');
@@ -182,6 +197,7 @@ try {
 				await profile.close();
 			}
 		}
+		assert.deepEqual(server.blocked, []);
 	} finally {
 		await browser.close();
 	}
