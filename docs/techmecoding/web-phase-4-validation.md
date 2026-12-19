@@ -38,3 +38,11 @@ node scripts/tmc-python/trace.test.mts
 ```
 
 Chromium runs in disposable loopback contexts, with synthetic inputs and verified assets. The native test executes only the fixed fixture. The desktop helper's existing trace-file behaviour is exercised with a temporary synthetic file. The browser experiment keeps observations in memory and reports only metrics and assertion results.
+
+## Phase 4B · Recording and playback
+
+In a lesson on an approved execution host, make a prediction, then choose **Record Execution**. The command captures the current draft and starts the existing isolated Python session. It shows a source excerpt with the observed line, the full captured source, local and global values, call identities, shared objects and separate standard output and error. The selected event determines the historical output position. Following the live run shows the streams as they arrive. Use the slider or previous and next buttons for individual observations. Set the playback speed before playing a completed run. The reduced-motion setting disables timed playback while keeping manual controls available.
+
+The recording survives edits to the draft as a labelled stale snapshot. It clears on Reset, lesson navigation or close. It lives in the view and its scoped execution callbacks. The lesson model, exercise feedback, autosave and author frames keep their existing data formats. The output from a recording stays in this view. Ordinary Run still uses the regular Python output editor. Stop terminates the worker, and Pause live follow controls only the displayed event.
+
+Experimental recording compiles the script as CPython does and treats missing frames and limited previews as unknown. It shows changes only for the same invocation or module scope. It derives new and removed bindings only from complete observations of that scope. Scientific adapters, evaluation, breakpoint suspension and stable object identity across events require separate evidence.

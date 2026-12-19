@@ -48,6 +48,6 @@ jobs:
       - run: node scripts/tmc-python/test.mts
       - run: node scripts/tmc-python/trace.test.mts
       - run: pnpm run build-fast --client-only --force
-      - run: pnpm run test-browser-no-install --browser chromium --run src/vs/workbench/contrib/techMeCoding/test/browser/projectFiles.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/projectStore.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/lesson.test.ts
+      - run: pnpm run test-browser-no-install --browser chromium --run src/vs/workbench/contrib/techMeCoding/test/browser/projectFiles.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/projectStore.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/lesson.test.ts --run src/vs/workbench/contrib/techMeCoding/test/browser/pythonTrace.test.ts
       - run: node scripts/test-tmc-web.mts --sources --python
       - run: node scripts/test-tmc-web.mts --sources

@@ -1,0 +1,33 @@
+.tmc-recording[hidden] {
+	display: none;
+}
+
+.tmc-recording {
+	margin-block: 12px;
+	padding: 10px;
+	border: 1px solid var(--vscode-panel-border);
+	overflow-wrap: anywhere;
+}
+
+.tmc-recording-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.tmc-recording-controls :is(button, select, input):focus-visible {
+	outline: 2px solid var(--vscode-focusBorder);
+	outline-offset: 2px;
+}
+
+.tmc-recording pre,
+.tmc-recording-source code {
+	white-space: pre-wrap;
+}
+
+.tmc-recording-source li[aria-current] {
+	background: var(--vscode-editor-selectionBackground);
+	border-inline-start: 3px solid var(--vscode-focusBorder);
+	font-weight: 600;
+}

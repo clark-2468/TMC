@@ -19,7 +19,7 @@ export function createPythonReceiver(id: string, trace?: { readonly ended: boole
 	let output = 0;
 	let state: 'loading' | 'running' | 'waiting' | 'closed' = 'loading';
 
-	return (data: unknown, ports: readonly MessagePort[] = []) => {
+	return (data: unknown, ports: readonly MessagePort[] = [], recording = trace) => {
 		if (!data || typeof data !== 'object' || Object.getPrototypeOf(data) !== Object.prototype || ports.length) {
 			throw new Error('Invalid envelope');
 		}
@@ -28,8 +28,8 @@ export function createPythonReceiver(id: string, trace?: { readonly ended: boole
 		if (Object.keys(message).length !== 5 || run !== id || sequence !== next || typeof text !== 'string') {
 			throw new Error('Invalid message');
 		}
-		if (version === 3 && trace && state === 'running' && text.length <= 16384) {
-			trace.receive(type, text, output);
+		if (version === 3 && recording && state === 'running' && text.length <= 16384) {
+			recording.receive(type, text, output);
 			next++;
 			return { type, text: '' };
 		}
@@ -47,7 +47,7 @@ export function createPythonReceiver(id: string, trace?: { readonly ended: boole
 		} else if (state === 'waiting' && type === 'resumed' && !text) {
 			state = 'running';
 		} else if (state === 'running' && (type === 'done' || type === 'error' || type === 'limit') && !text) {
-			if (type === 'done' && trace && !trace.ended) {
+			if (type === 'done' && recording && !recording.ended) {
 				throw new Error('Missing trace completion');
 			}
 			state = 'closed';
