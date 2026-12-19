@@ -7,15 +7,20 @@ import { CancellationTokenSource } from '../../../../base/common/cancellation.js
 import { isWeb } from '../../../../base/common/platform.js';
 import { localize, localize2 } from '../../../../nls.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
+import { ContextKeyExpr, IContextKeyService, RawContextKey } from '../../../../platform/contextkey/common/contextkey.js';
 import { IsWebContext } from '../../../../platform/contextkey/common/contextkeys.js';
 import { IDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
 import { IProgressService, ProgressLocation } from '../../../../platform/progress/common/progress.js';
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
+import { registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
+import { IBrowserWorkbenchEnvironmentService } from '../../../services/environment/browser/environmentService.js';
 import { ILanguageModelsService } from '../../chat/common/languageModels.js';
-import { parseLesson } from './lesson.js';
+import { lessonImportLimit, parseLesson } from './lesson.js';
+import { lessonQuestionLimit, localGenerationMock, prepareGenerationRequest, requestLocalLessonText, validateGeneratedLesson } from './localLessonModel.js';
+import { confirmLocalLessonRequest } from './localLessonTutor.js';
 import { pickOpenAIModel, requestOpenAILessonText } from './openAILessonModel.js';
 
 const generationInstructions = [
@@ -26,6 +31,83 @@ const generationInstructions = [
 	'Use deterministic examples with no network or external packages. Omit animation, Markdown fences and any extra keys. Escape line breaks in strings and end the response after the JSON object.',
 ].join('\n');
 
+const localGenerationEnabled = new RawContextKey<boolean>('tmcLocalLessonGeneration', false);
+
+class LocalGenerationContext {
+	constructor(
+		@IBrowserWorkbenchEnvironmentService environment: IBrowserWorkbenchEnvironmentService,
+		@IContextKeyService context: IContextKeyService,
+	) {
+		localGenerationEnabled.bindTo(context).set(environment.options?.tmcLessonAI === 'mock');
+	}
+}
+
+if (isWeb) {
+	registerWorkbenchContribution2('workbench.contrib.tmcLocalLessonGeneration', LocalGenerationContext, WorkbenchPhase.AfterRestored);
+}
+
+async function openLessonForReview(editor: IEditorService, notifications: INotificationService, contents: string): Promise<void> {
+	await editor.openEditor({
+		resource: undefined,
+		languageId: 'json',
+		contents,
+		options: { pinned: true },
+	});
+	notifications.info(localize('reviewGeneratedLesson', "Review the lesson, save it as a .tmc.json file, then choose Import Instructions to open it."));
+}
+
+async function generateLocalLesson(accessor: ServicesAccessor): Promise<void> {
+	const quickInput = accessor.get(IQuickInputService);
+	const notifications = accessor.get(INotificationService);
+	const dialog = accessor.get(IDialogService);
+	const progress = accessor.get(IProgressService);
+	const editor = accessor.get(IEditorService);
+	const topic = await quickInput.input({
+		prompt: localize('mockLessonTopic', "Enter a topic to test the local mock generator. It returns a fixed sample lesson."),
+		validateInput: async value => value.length > lessonQuestionLimit ? localize('mockLessonTopicLimit', "Use 1,000 characters or fewer.") : undefined,
+	});
+	if (!topic?.trim()) {
+		return;
+	}
+	const request = prepareGenerationRequest(topic, generationInstructions);
+	if (!request) {
+		notifications.warn(localize('mockLessonRequestLimit', "The request is too large. Try a shorter topic."));
+		return;
+	}
+	const attempt = new CancellationTokenSource();
+	try {
+		let approved = false;
+		const text = await progress.withProgress({
+			location: ProgressLocation.Notification,
+			title: localize('mockLessonGenerating', "Preparing a sample lesson with the local mock…"),
+			cancellable: true,
+			delay: 600,
+		}, () => requestLocalLessonText(request, {
+			confirm: async (preview, token) => {
+				approved = await confirmLocalLessonRequest(dialog, preview, token);
+				return approved;
+			},
+			send: localGenerationMock,
+			replyLimit: lessonImportLimit,
+		}, attempt.token), () => attempt.cancel());
+		if (!approved || attempt.token.isCancellationRequested) {
+			return;
+		}
+		const contents = text === undefined ? undefined : validateGeneratedLesson(text);
+		if (!contents) {
+			notifications.warn(localize('mockLessonInvalid', "The local mock did not return a complete, valid lesson."));
+			return;
+		}
+		await openLessonForReview(editor, notifications, contents);
+	} catch {
+		if (!attempt.token.isCancellationRequested) {
+			notifications.warn(localize('mockLessonFailed', "The local mock could not generate a lesson."));
+		}
+	} finally {
+		attempt.dispose();
+	}
+}
+
 registerAction2(class extends Action2 {
 	constructor() {
 		super({
@@ -33,12 +115,15 @@ registerAction2(class extends Action2 {
 			title: localize2('generateLesson', "Generate Python Lesson"),
 			category: localize2('techMeCoding', "TechMeCoding"),
 			f1: true,
-			precondition: IsWebContext.negate(),
+			precondition: ContextKeyExpr.or(IsWebContext.negate(), localGenerationEnabled),
 		});
 	}
 
 	override async run(accessor: ServicesAccessor): Promise<void> {
 		if (isWeb) {
+			if (accessor.get(IBrowserWorkbenchEnvironmentService).options?.tmcLessonAI === 'mock') {
+				await generateLocalLesson(accessor);
+			}
 			return;
 		}
 		const quickInput = accessor.get(IQuickInputService);
@@ -105,13 +190,7 @@ registerAction2(class extends Action2 {
 				return;
 			}
 
-			await editor.openEditor({
-				resource: undefined,
-				languageId: 'json',
-				contents: JSON.stringify(parsed.lesson, undefined, 2) + '\n',
-				options: { pinned: true },
-			});
-			notifications.info(localize('reviewGeneratedLesson', "Review the lesson, save it as a .tmc.json file, then choose Import Instructions to open it."));
+			await openLessonForReview(editor, notifications, JSON.stringify(parsed.lesson, undefined, 2) + '\n');
 		} catch {
 			if (!token.isCancellationRequested) {
 				notifications.error(localize('lessonGenerationFailed', "Lesson generation failed. Check your OpenAI model configuration and connection, then try again."));

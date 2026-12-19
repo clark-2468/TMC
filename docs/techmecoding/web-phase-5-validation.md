@@ -40,3 +40,13 @@ The user sees the exact UTF-8 JSON payload, its byte count and the local destina
 The in-process mock uses the existing language-model reply type and a fixed tutorial suggestion. It has no network client, provider activation, telemetry, credential store or Python access. The confirmed immutable snapshot is the only input. Replies require successful terminal completion and at most 8 KiB of UTF-8 text. The tutor displays the text inertly. Cancellation, draft changes and lesson navigation detach the pending attempt. The one-minute limit matches the existing tutor deadline.
 
 The source workbench passed the mock tutor preview, denial, explicit selection, one-shot consent and stale-lesson scenarios in Chromium. The provider-free source run passed all five lessons, draft recovery, Explorer and fresh-context ZIP restoration. Both runs passed the local-only network audit. The 13 focused browser unit tests covered UTF-8 limits, immutable consent, malformed and incomplete replies, cancellation, timeout and the existing trace model.
+
+## Phase 5C mock lesson generation
+
+The web command is available only when the trusted host enables the local mock. The same guard applies to direct command execution. The learner reviews the exact topic and fixed v1 format instructions before a send. The topic uses the tutor's 1,000-character limit and 16 KiB request envelope. No lesson state, Python output, project files or recordings enter the request.
+
+The browser mock returns a fixed sample. After successful terminal completion, the workbench checks the 1 MiB UTF-8 ceiling and parses the candidate with the existing strict v1 validator. It rejects generated animations to preserve the distinction between authored examples and observed learner execution. The ordinary v1 import path continues to accept valid authored frames. Valid output opens as an unsaved JSON document for explicit review, saving and import. The confirmation never imports the result or runs its Python code.
+
+Sixteen focused Chromium unit tests passed, including the generation request field allow-list, malformed and oversized replies, strict v1 fields, literal markup in JSON and rejection of generated frames. The client types, strict harness types, targeted lint and source build passed.
+
+The source workbench passed tutor and generator consent and denial. Invoking the generation command from the palette and approving the preview opened one unsaved JSON draft, without an imported lesson or Python output. The same run observed no outbound requests, sockets or service workers.

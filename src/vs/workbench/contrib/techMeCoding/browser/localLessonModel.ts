@@ -6,6 +6,7 @@
 import { raceCancellation } from '../../../../base/common/async.js';
 import { CancellationToken, CancellationTokenSource } from '../../../../base/common/cancellation.js';
 import type { ILanguageModelChatResponse } from '../../chat/common/languageModels.js';
+import { lessonImportLimit, parseLesson, type Lesson } from './lesson.js';
 
 export const lessonQuestionLimit = 1000;
 export const lessonSelectionLimit = 4000;
@@ -27,10 +28,44 @@ export function prepareTutorRequest(question: string, objective: string, stepTit
 	const excerpt = selection && selection.length > lessonSelectionLimit
 		? selection.slice(0, lessonSelectionLimit).replace(/[\uD800-\uDBFF]$/, '')
 		: selection;
-	const payload = JSON.stringify({ destination: 'local-mock', task: 'tutor', question, objective, stepTitle, instructions, excerpt: excerpt || undefined })
+	return encodeRequest({ task: 'tutor', question, objective, stepTitle, instructions, excerpt: excerpt || undefined }, excerpt !== selection);
+}
+
+export function prepareGenerationRequest(topic: string, format: string): LocalLessonRequest | undefined {
+	topic = topic.trim();
+	if (!topic || topic.length > lessonQuestionLimit) {
+		return undefined;
+	}
+	return encodeRequest({ task: 'generate-lesson', topic, format }, false);
+}
+
+function encodeRequest(fields: Record<string, string | undefined>, selectionShortened: boolean): LocalLessonRequest | undefined {
+	const payload = JSON.stringify({ destination: 'local-mock', ...fields })
 		.replace(/\p{Bidi_Control}/gu, char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
 	const bytes = encoder.encode(payload).byteLength;
-	return bytes <= lessonRequestLimit ? Object.freeze({ payload, bytes, selectionShortened: excerpt !== selection }) : undefined;
+	return bytes <= lessonRequestLimit ? Object.freeze({ payload, bytes, selectionShortened }) : undefined;
+}
+
+export function validateGeneratedLesson(text: string): string | undefined {
+	if (text.length > lessonImportLimit || encoder.encode(text).byteLength > lessonImportLimit) {
+		return undefined;
+	}
+	let value: unknown;
+	try {
+		value = JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+	const parsed = parseLesson(value);
+	if (!parsed.valid || parsed.lesson.steps.some(step => step.animation !== undefined)) {
+		return undefined;
+	}
+	const formatted = JSON.stringify(parsed.lesson, undefined, 2) + '\n';
+	if (encoder.encode(formatted).byteLength <= lessonImportLimit) {
+		return formatted;
+	}
+	const compact = JSON.stringify(parsed.lesson);
+	return encoder.encode(compact).byteLength <= lessonImportLimit ? compact : undefined;
 }
 
 type LocalLessonSender = (payload: string, token: CancellationToken) => Promise<ILanguageModelChatResponse>;
@@ -88,12 +123,28 @@ async function readCompleteReply(response: ILanguageModelChatResponse, limit: nu
 	return token.isCancellationRequested ? undefined : text;
 }
 
-/** An isolated in-process double for the lesson model response contract. */
-export const localLessonMock: LocalLessonSender = async (_payload, token) => ({
-	stream: (async function* () {
-		if (!token.isCancellationRequested) {
-			yield { type: 'text', value: 'Predict what the current line changes. Then run the example and compare the result with your prediction.' } as const;
-		}
-	})(),
-	result: Promise.resolve(),
-});
+/** Isolated in-process doubles for the lesson model response contract. */
+function mockReply(value: string): LocalLessonSender {
+	return async (_payload, token) => ({
+		stream: (async function* () {
+			if (!token.isCancellationRequested) {
+				yield { type: 'text', value } as const;
+			}
+		})(),
+		result: Promise.resolve(),
+	});
+}
+
+export const localLessonMock = mockReply('Predict what the current line changes. Then run the example and compare the result with your prediction.');
+export const localGenerationMock = mockReply(JSON.stringify({
+	version: 1,
+	title: 'Predict a score',
+	objective: 'Use a variable and predict the result of addition.',
+	steps: [{
+		title: 'Add one to the score',
+		instruction: 'Read the assignment. Predict the number before you run the example.',
+		check: 'Compare the printed number with your prediction.',
+		code: 'score = 2\nprint(score + 1)',
+		exercise: { prompt: 'What number will Python print?', expectedAnswer: '3' },
+	}],
+} satisfies Lesson));

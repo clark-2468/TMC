@@ -3,6 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+export const lessonImportLimit = 1024 * 1024;
+
 export interface LessonFrame {
 	line: number;
 	caption: string;
