@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { RuntimeProject, RuntimeTree } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
+import { projectTraceSources } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonTraceProtocol.ts';
 import { traceRecorder } from './traceRecorder.mts';
 
 function traceTransport(send: (type: string, text: string) => void) {
@@ -372,10 +373,12 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 					}
 					source = fixtures[fixture];
 				} else {
-					const request = await new Promise<RuntimeProject | { source: string; name: string; version?: 3 }>((resolve, reject) => {
+					const request = await new Promise<RuntimeProject | { version: 3; project: RuntimeProject } | { source: string; name: string; version?: 3 }>((resolve, reject) => {
 						port.onmessage = ({ data, ports }) => {
 							port.onmessage = null;
 							if (data?.run === run && !ports.length && data.version === 2 && Object.keys(data).length === 6) {
+								resolve(data);
+							} else if (data?.run === run && !ports.length && data.version === 3 && data.project?.version === 2 && Object.keys(data).length === 3) {
 								resolve(data);
 							} else if (data?.run !== run || ports.length || (data.version !== undefined && data.version !== 3) ||
 								Object.keys(data).length !== (data.version === 3 ? 4 : 3) || typeof data.source !== 'string' ||
@@ -386,8 +389,15 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 							}
 						};
 					});
-					if (request.version === 2) {
-						project = request;
+					if (request.version === 3) {
+						recording = openRecording();
+					}
+					if (request.version === 2 || 'project' in request) {
+						project = request.version === 2 ? request : request.project;
+						if (recording) {
+							python.runPython(recorder!, { globals: consoleGlobals });
+							consoleGlobals.set('trace_paths', JSON.stringify(projectTraceSources(project).map(file => '/project/' + file.name)));
+						}
 						source = mountProject(python.FS, project);
 						filename = '/project/' + project.entry;
 						consoleGlobals.set('scriptDir', filename.slice(0, filename.lastIndexOf('/')));
@@ -395,9 +405,6 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 					} else {
 						source = request.source;
 						filename = request.name;
-						if (request.version === 3) {
-							recording = openRecording();
-						}
 					}
 				}
 				python.globals.set('__file__', filename);
@@ -411,16 +418,19 @@ sys.stdin = Console()`, { globals: consoleGlobals });
 					consoleGlobals.set('trace_emit', transport.emit);
 					consoleGlobals.set('trace_limit', () => transport.end('limit'));
 					consoleGlobals.set('trace_source', source);
-					python.runPython(recorder!, { globals: consoleGlobals });
+					if (!project) {
+						python.runPython(recorder!, { globals: consoleGlobals });
+					}
 					consoleGlobals.set('trace_filename', filename);
+					consoleGlobals.set('trace_project', !!project);
 					// Standard script compilation avoids Pyodide's interactive
 					// last-expression wrapper and keeps bootstrap names out of the trace.
-					python.runPython(`import types
-trace_module = types.ModuleType("__main__")
+					python.runPython(`trace_module = types.ModuleType("__main__")
 trace_module.__file__ = trace_filename
 sys.modules["__main__"] = trace_module
 trace_code = compile(trace_source, trace_filename, "exec", dont_inherit=True)
-trace_finish = begin_trace({trace_filename: 0}, trace_emit, trace_limit)`, { globals: consoleGlobals });
+trace_locator = project_codes(json.loads(trace_paths), trace_code, trace_filename) if trace_project else single_codes(trace_code)
+trace_finish = begin_trace(trace_locator, trace_emit, trace_limit, trace_project)`, { globals: consoleGlobals });
 					try {
 						await python.runPythonAsync('exec(trace_code, trace_module.__dict__)', { globals: consoleGlobals });
 					} finally {
@@ -434,8 +444,12 @@ trace_finish = begin_trace({trace_filename: 0}, trace_emit, trace_limit)`, { glo
 					if (capture) {
 						python.runPython('publish()', { globals: consoleGlobals });
 					}
-					const tree = collectProject(python.FS);
-					port.postMessage({ version: 2, run, sequence: sequence++, type: 'result', revision: project.revision, tree, figures });
+					if (recording) {
+						port.postMessage({ version: 3, run, sequence: sequence++, type: 'figures', figures });
+					} else {
+						const tree = collectProject(python.FS);
+						port.postMessage({ version: 2, run, sequence: sequence++, type: 'result', revision: project.revision, tree, figures });
+					}
 				} else {
 					send('done');
 				}
@@ -448,5 +462,5 @@ trace_finish = begin_trace({trace_filename: 0}, trace_emit, trace_limit)`, { glo
 }
 
 export function workerSource(fixtures?: Record<string, string>) {
-	return `${fixtures ? probe : ''}\n${traceTransport}\n${mountProject}\n${collectProject}\n(${start})(${JSON.stringify(fixtures)}, ${JSON.stringify(traceRecorder)})`;
+	return `${fixtures ? probe : ''}\n${projectTraceSources}\n${traceTransport}\n${mountProject}\n${collectProject}\n(${start})(${JSON.stringify(fixtures)}, ${JSON.stringify(traceRecorder)})`;
 }

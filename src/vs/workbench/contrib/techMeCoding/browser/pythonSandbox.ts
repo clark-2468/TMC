@@ -8,12 +8,13 @@ import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
 import { resolveWheels, wheels } from './pythonPackages.js';
-import { RuntimeProject, RuntimeResult, receiveProject } from './projectRun.js';
+import { RuntimeProject, RuntimeResult, receiveProject, validateFigures } from './projectRun.js';
 import { createPythonReceiver, manifest } from './pythonProtocol.js';
-import { createTraceReceiver, type TraceBatch, type TraceEnd } from './pythonTraceProtocol.js';
+import { createTraceReceiver, projectTraceSources, type TraceBatch, type TraceEnd } from './pythonTraceProtocol.js';
 
-export type IPythonSnapshot = RuntimeProject | {
+export type IPythonSnapshot = RuntimeProject | { readonly version: 3; readonly project: RuntimeProject } | {
 	readonly version?: 3;
+	readonly project?: undefined;
 	readonly source: string;
 	readonly name: string;
 };
@@ -27,6 +28,7 @@ export interface IPythonCallbacks {
 	finish(reason: PythonFinishReason, result?: RuntimeResult): void;
 	traceBatch(batch: TraceBatch): void;
 	traceEnd(end: TraceEnd): void;
+	traceFigures(figures: readonly Uint8Array<ArrayBuffer>[]): void;
 }
 
 export function approvedRunner(config: { appOrigin: string; runnerOrigin: string } | undefined): string | undefined {
@@ -122,6 +124,7 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 	let prepared = false;
 	let running = false;
 	let project: RuntimeProject | undefined;
+	let recordProject = false;
 	let recording: ReturnType<typeof createTraceReceiver> | undefined;
 	let deadline: number | undefined;
 	const fail = () => callbacks.finish('failed');
@@ -158,6 +161,16 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 				callbacks.finish('done', receiveProject(data, project, event.ports, validate));
 				return;
 			}
+			if (recordProject && data?.version === 3 && data.type === 'figures') {
+				if (!recording?.ended || Object.getPrototypeOf(data) !== Object.prototype || Object.keys(data).length !== 5 ||
+					!Object.hasOwn(data, 'figures')) {
+					throw new Error('Invalid recording result');
+				}
+				validate({ version: 1, run: data.run, sequence: data.sequence, type: 'done', text: '' }, event.ports, recording);
+				callbacks.traceFigures(validateFigures(data.figures));
+				callbacks.finish('done');
+				return;
+			}
 			const { type, text } = validate(data, event.ports, recording);
 			if (type === 'ready') {
 				prepared = true;
@@ -178,7 +191,7 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 					}
 				}, () => { if (!store.isDisposed) { fail(); } });
 			} else if (type === 'done' || type === 'error' || type === 'limit') {
-				callbacks.finish(type === 'done' && project ? 'failed' : type);
+				callbacks.finish(type === 'done' && (project || recordProject) ? 'failed' : type);
 			}
 		} catch {
 			fail();
@@ -194,7 +207,9 @@ export function createPythonSession(runner: string, assets: Record<string, Array
 			running = true;
 			project = snapshot.version === 2 ? snapshot : undefined;
 			if (snapshot.version === 3) {
-				recording = createTraceReceiver([snapshot.source.split(/\r\n|\r|\n/).length], callbacks.traceBatch, callbacks.traceEnd);
+				recordProject = !!snapshot.project;
+				const texts = snapshot.project ? projectTraceSources(snapshot.project).map(source => source.text) : [snapshot.source];
+				recording = createTraceReceiver(texts.map(text => text.split(/\r\n|\r|\n/).length), callbacks.traceBatch, callbacks.traceEnd);
 			}
 			deadline = mainWindow.setTimeout(() => callbacks.finish('timeout'), 60000);
 			port.postMessage({ run, ...snapshot });

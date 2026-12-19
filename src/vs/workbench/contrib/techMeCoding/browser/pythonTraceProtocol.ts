@@ -3,9 +3,16 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-export type TraceFrame = readonly [invocation: number, source: number, line: number, name: string];
+import type { RuntimeProject } from './pythonProtocol.js';
+
+export interface TraceSource {
+	readonly name: string;
+	readonly text: string;
+}
+
+export type TraceFrame = readonly [invocation: number, source: number, line: number, name: string, module?: number];
 export type TraceBinding = readonly [scope: 'local' | 'global', name: string, preview: string, complete: boolean, alias: number | null];
-export type TraceKind = 'call' | 'line' | 'return' | 'exception' | 'yield' | 'unwind';
+export type TraceKind = 'call' | 'line' | 'return' | 'exception' | 'yield' | 'unwind' | 'gap';
 export type TraceEvent = readonly [
 	kind: TraceKind, stack: readonly TraceFrame[], bindings: readonly TraceBinding[],
 	localsOmitted: boolean, globalsOmitted: boolean, stackOmitted: boolean, detail: string | null,
@@ -29,6 +36,36 @@ export function traceSourceFits(text: string): boolean {
 	return true;
 }
 
+// Both ends derive the same source IDs from the selected file list. Dataset bytes
+// are part of project execution only. They do not become trace sources.
+export function projectTraceSources(project: RuntimeProject): TraceSource[] {
+	const sources: TraceSource[] = [];
+	const decoder = new TextDecoder('utf-8', { fatal: true });
+	let bytes = 0;
+	let units = 0;
+	let characters = 0;
+	for (const [name, data] of project.files) {
+		if (!name.endsWith('.py')) {
+			continue;
+		}
+		bytes += data.byteLength;
+		// Allow a UTF-8 BOM per file in addition to encoded source characters.
+		if (bytes > 80000 + 3 * 1024) {
+			throw new Error('Source exceeds recording limit');
+		}
+		const text = decoder.decode(data);
+		units += text.length;
+		for (const _ of text) {
+			characters++;
+		}
+		if (units > 40000 || characters > 20000) {
+			throw new Error('Source exceeds recording limit');
+		}
+		sources.push({ name, text });
+	}
+	return sources;
+}
+
 // Serialised into the isolation harness. Keep validation self-contained and use
 // only the host's immutable source line counts and observed output position.
 export function createTraceReceiver(
@@ -40,6 +77,7 @@ export function createTraceReceiver(
 	let count = 0;
 	let bytes = 0;
 	let ended = false;
+	let identities = new Map<number, string>();
 	const integer = (value: unknown, low: number, high: number): value is number =>
 		typeof value === 'number' && Number.isSafeInteger(value) && value >= low && value <= high;
 	const string = (value: unknown, max: number): value is string =>
@@ -65,26 +103,35 @@ export function createTraceReceiver(
 				!Array.isArray(message[1]) || message[1].length < 1 || message[1].length > 16 || count + message[1].length > 200) {
 				throw new Error('Invalid trace sequence or count');
 			}
+			const candidateIdentities = new Map(identities);
 			for (const event of message[1] as unknown[]) {
 				if (!Array.isArray(event) || event.length !== 7) {
 					throw new Error('Invalid trace event');
 				}
 				const [kind, stack, bindings, localsOmitted, globalsOmitted, stackOmitted, detail] = event;
-				if (!['call', 'line', 'return', 'exception', 'yield', 'unwind'].includes(kind) ||
+				if (!['call', 'line', 'return', 'exception', 'yield', 'unwind', 'gap'].includes(kind) ||
 					!Array.isArray(stack) || stack.length < 1 || stack.length > 8 ||
 					!Array.isArray(bindings) || bindings.length > 12 ||
 					typeof localsOmitted !== 'boolean' || typeof globalsOmitted !== 'boolean' || typeof stackOmitted !== 'boolean' ||
+					(kind === 'gap' && (bindings.length !== 0 || !localsOmitted || !globalsOmitted || !stackOmitted)) ||
 					(['return', 'exception', 'yield'].includes(kind) ? !string(detail, 100) : detail !== null)) {
 					throw new Error('Invalid observation');
 				}
 				const frames = new Set<number>();
 				for (const frame of stack) {
-					if (!Array.isArray(frame) || frame.length !== 4 || !integer(frame[0], 1, 200) ||
+					if (!Array.isArray(frame) || (frame.length !== 4 && frame.length !== 5) || !integer(frame[0], 1, 200) ||
 						frames.has(frame[0]) || !integer(frame[1], 0, sources.length - 1) ||
-						!integer(frame[2], 1, sources[frame[1]]) || !string(frame[3], 80)) {
+						!integer(frame[2], 1, sources[frame[1]]) || !string(frame[3], 80) ||
+						(frame.length === 5 && !integer(frame[4], 1, 1025))) {
 						throw new Error('Invalid trace frame');
 					}
 					frames.add(frame[0]);
+					const identity = JSON.stringify([frame[1], frame[3], frame[4]]);
+					const known = candidateIdentities.get(frame[0]);
+					if (known !== undefined && known !== identity) {
+						throw new Error('Trace invocation changed identity');
+					}
+					candidateIdentities.set(frame[0], identity);
 				}
 				const names = new Set<string>();
 				for (const binding of bindings) {
@@ -102,6 +149,7 @@ export function createTraceReceiver(
 			}
 			count += message[1].length;
 			bytes += size;
+			identities = candidateIdentities;
 			onBatch({ events: message[1], output });
 		}
 	};

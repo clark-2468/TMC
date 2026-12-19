@@ -63,9 +63,10 @@ function compareNative(executable: string, events: TraceEvent[], output: string)
 	const source = JSON.stringify(fixtures.trace);
 	const driver = `${traceRecorder}
 captured = []
-finish = begin_trace({"lesson.py": 0}, lambda event: captured.append(json.loads(event)) or True)
+code = compile(${source}, "lesson.py", "exec")
+finish = begin_trace(single_codes(code), lambda event: captured.append(json.loads(event)) or True)
 try:
-    exec(compile(${source}, "lesson.py", "exec"), {"__name__": "__main__", "__file__": "lesson.py"})
+    exec(code, {"__name__": "__main__", "__file__": "lesson.py"})
 finally:
     end = finish()
 print(json.dumps([end, captured]), file=sys.stderr)

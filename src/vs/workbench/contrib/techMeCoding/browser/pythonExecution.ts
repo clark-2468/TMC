@@ -24,20 +24,16 @@ import { approvedRunner, createPythonSession, IPythonSnapshot, loadPythonAssets,
 import type { RuntimeProject, RuntimeResult } from './projectRun.js';
 import { resolveWheels } from './pythonPackages.js';
 import { manifest } from './pythonProtocol.js';
-import { traceSourceFits, type TraceBatch, type TraceEnd } from './pythonTraceProtocol.js';
+import { projectTraceSources, traceSourceFits, type TraceBatch, type TraceEnd, type TraceSource } from './pythonTraceProtocol.js';
 
 export const IPythonExecutionService = createDecorator<IPythonExecutionService>('tmcPythonExecution');
-
-export interface TraceSource {
-	readonly name: string;
-	readonly text: string;
-}
 
 export interface PythonRecording {
 	begin(sources: readonly TraceSource[]): void;
 	batch(batch: TraceBatch): void;
 	output(stream: 'stdout' | 'stderr', text: string): void;
 	end(end: TraceEnd): void;
+	figures?(figures: readonly Uint8Array<ArrayBuffer>[]): void;
 	finish(reason: PythonFinishReason): void;
 }
 
@@ -51,6 +47,7 @@ export interface IPythonExecutionService {
 	prepare(): void;
 	run(model: ITextModel): void;
 	record(model: ITextModel, recording: PythonRecording): IDisposable | undefined;
+	recordProject(project: RuntimeProject, libraries: readonly string[], recording: PythonRecording): IDisposable | undefined;
 	runProject(project: RuntimeProject, libraries: readonly string[]): Promise<RuntimeResult | undefined>;
 	stop(): void;
 	reset(): void;
@@ -186,7 +183,8 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 				},
 				finish: (reason, result) => this.finish(reason, result),
 				traceBatch: batch => this.recording?.observer.batch(batch),
-				traceEnd: end => this.recording?.observer.end(end)
+				traceEnd: end => this.recording?.observer.end(end),
+				traceFigures: figures => this.recording?.observer.figures?.(figures)
 			}));
 		} catch {
 			if (!token.isCancellationRequested) {
@@ -227,11 +225,33 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 			return undefined;
 		}
 		const name = this.scriptName(model);
+		return this.startRecording({ version: 3, name, source }, [{ name, text: source }], [], recording);
+	}
+
+	recordProject(project: RuntimeProject, libraries: readonly string[], recording: PythonRecording): IDisposable | undefined {
+		if (!this.runner || this.busy) {
+			return undefined;
+		}
+		let sources: readonly TraceSource[];
+		try {
+			sources = projectTraceSources(project);
+		} catch {
+			this.update(localize('traceProjectInvalid', "Recording needs UTF-8 Python files totalling at most 20,000 characters and 40,000 UTF-16 units."));
+			return undefined;
+		}
+		return this.startRecording({ version: 3, project }, sources, libraries, recording);
+	}
+
+	private startRecording(snapshot: IPythonSnapshot, sources: readonly TraceSource[], libraries: readonly string[], recording: PythonRecording): IDisposable {
 		const active = { observer: recording };
 		this.recording = active;
-		recording.begin([{ name, text: source }]);
-		const snapshot = { version: 3 as const, name, source };
-		if (this.session) {
+		recording.begin(sources);
+		if (libraries.length && this.runner) {
+			this.current.clear();
+			this.session = undefined;
+			this.snapshot = snapshot;
+			void this.start(this.runner, libraries);
+		} else if (this.session) {
 			this.execute(snapshot);
 		} else {
 			this.snapshot = snapshot;
