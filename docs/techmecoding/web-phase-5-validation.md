@@ -50,3 +50,83 @@ The browser mock returns a fixed sample. After successful terminal completion, t
 Sixteen focused Chromium unit tests passed, including the generation request field allow-list, malformed and oversized replies, strict v1 fields, literal markup in JSON and rejection of generated frames. The client types, strict harness types, targeted lint and source build passed.
 
 The source workbench passed tutor and generator consent and denial. Invoking the generation command from the palette and approving the preview opened one unsaved JSON draft, without an imported lesson or Python output. The same run observed no outbound requests, sockets or service workers.
+
+## Phase 5D security and performance review
+
+### Regression and privacy
+
+The complete candidate uses the workbench-side mock capability. The default packaged host exposes neither mock UI entry. The same runtime guard checks direct generation commands before the code obtains the live model service. On opt-in, the local adapters consume the exact confirmed byte-bounded snapshot. They use an in-process response contract with access limited to the confirmed payload and cancellation token. Tutor advice is rendered as text. Validation-only generator output uses the existing untitled JSON editor, with its normal workbench dirty-editor handling. The topic is absent from the fixed mock document. Files and Python execution still require their own explicit actions.
+
+The quick-input path uses a disposable input box. The workbench disposes of the request after the operation. The tutor retains its displayed reply in the current view until another question, navigation or disposal. Tutor context is limited to the previewed question, objective, step title and instruction, with an optional user-selected primary draft excerpt. The default preview in the mock browser test contains none of the synthetic embedded instructions from the draft. The selected preview contains only the selected line. The generation preview receives a topic plus fixed v1 instructions. Datasets, other files, traces and runtime output stay in their existing project and execution paths. An application-level capability gate controls only the two TechMeCoding actions. The general Code - OSS provider registry stays outside this feature.
+
+The configured and unconfigured source audits and the mock source browser tests passed. Client and build tooling types, strict harness types, targeted lint, 42 selected Chromium unit tests and 66 Node build regressions passed. Project coverage included conflicts, storage denial and quota errors, validated write-back, rollback, ZIP restoration, draft and exercise recovery and five published lessons. The standalone isolated site passed its policy, asset and private-message boundary checks. CPython 3.14.2 matched the pinned browser observations, and the desktop trace path matched event and line order. Browser runs used synthetic data. Existing fixtures tested keyboard seeking, reduced motion, narrow viewport, live input and project and scientific traces.
+
+### Dependencies and policy
+
+The root, build and remote pnpm registry audits reported 60, 13 and 26 advisory records respectively, with zero critical records and no cross-spawn advisory. The two standalone SDK npm lock audits reported zero findings with optional native binaries excluded. These registry snapshots describe the frozen graphs. The default-branch alert inventory and reachable web-package inputs each require separate review. GitHub rejected the fresh Dependabot API read with HTTP 403. Keep the owner's previous manual confirmation for the four closed cross-spawn alerts. The verified locks remain pinned to cross-spawn 6.0.10 and 7.1.2 in root, and 7.1.2 in build and Claude. The separate semver advisory still appears on 55 root, six build and one remote importer paths. Lockfiles, package manifests, runner policy, production execution and storage limits match the baseline. [Cross-spawn evidence](security-remediation/2026-12-15-cross-spawn.md#verification-after-integration) · [Semver investigation](security-remediation/2026-12-16-semver.md)
+
+### Sample method
+
+Use Node 24.22.1, pnpm 12.16.0 and pinned Chromium 156.0.8078.79 on the Linux x86-64 test workspace with a two-CPU cgroup budget and 8 GiB memory limit. The browser tests use local loopback services. Fresh application samples start with a new browser context and their paired reloads use the same context. Workbench timing ends when the shell becomes visible. Transfer, encoded and decoded resource bytes describe available same-origin entries up to that point. Deferred resources, network transport and CDN settings require separate measurements.
+
+The Python benchmark runs a small synthetic trace fixture on the isolated site. Twenty ordinary and twenty recorded runs each use fresh contexts. Twenty warm pairs alternate order in one already primed context. Every run starts a fresh sandbox and Python worker, checks verified input bytes, executes the same program and confirms termination. Time to first trace event measures receipt of the first batch. The heap metric samples the application renderer after collection. The Linux process-tree PSS metric samples Chromium at one-second intervals and captures approximate peak proportional memory, including sandbox and worker processes. A separate CPU-throttled smoke check covers recovery only.
+
+| Isolated Python scenario | Samples | Start ms, median / p95 | First output ms, median / p95 | First trace batch ms, median / p95 | Finish ms, median / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fresh context, ordinary | 20 | 4,782 / 6,859 | 4,802 / 6,874 | — | 4,813 / 6,881 |
+| Fresh context, recorded | 20 | 4,987 / 6,127 | 5,082 / 6,216 | 5,057 / 6,205 | 5,096 / 6,255 |
+| Reused context, ordinary | 20 | 4,433 / 5,424 | 4,450 / 5,446 | — | 4,468 / 5,458 |
+| Reused context, recorded | 20 | 4,323 / 5,578 | 4,409 / 5,692 | 4,398 / 5,658 | 4,418 / 5,706 |
+
+P95 uses nearest rank. Recorded samples retained 46 observations in five batches, 14,026 bytes of trace wire data and at most 16 events per batch. Reused-context recorded total time reached 8,432 ms in the slowest sample. The process-tree peak reached 852,554 KiB PSS. After collection the application renderer heap was 608,964 bytes before the warmed series and 865,460 bytes after it. The CPU-throttled smoke test completed. These are fixture observations on one machine. A hard heap ceiling and mobile support require separate evidence. Fresh and reused samples have spread large enough that the small differences between ordinary and recorded medians are not a general performance guarantee.
+
+The source multi-file seek loop measured 39 positions at 0.22 ms median and 1.09 ms maximum for synchronous rendering without rerunning Python. One source scientific run completed in 37.1 seconds including picker automation and the recorded counterpart took 41.8 seconds including figure download. Both used all seven libraries and produced two figures. Report these as single-run smoke timings. The disposable profile reported a quota of 10,737,836,405 bytes and 418,165 bytes in use at the sample point. Those browser values vary by device and profile. Existing tests exercise quota and storage failures.
+
+### Package identity and size
+
+The minified build embeds code checkpoint `479ecdc5c421437d29367cf99de8ae8e3b5a4610`, tree `88204a135038232506c97c203d8ba48d7c5011c3`. The Phase 5D/E evidence commit changes only Markdown after that checkpoint. Across the two staged roots and workbench there are 2,351 files totalling 294,844,791 bytes. This is an increase of 9,801 bytes over the verified Phase 4 package and stage. The largest individual asset is the 25,161,101-byte workbench bundle. Its SHA-256 is `a06e2eb8d76b9877b60d387cd60d00dbacae458a15e22ea3d8fa8eb1da74fd55`. It leaves 1,053,299 bytes below 25 MiB. The full sorted SHA-256 inventory is retained in the build evidence. Its digest is `d50361a63af9a9ab36f9d89f5a19db8d6aba86a13a5858e4b26f8c1b5d83931d`.
+
+All 28 staged runtime and runner records match the verified baseline. This includes 26 runtime assets and the separate bootstrap and headers. Verified all 21 wheel versions, hashes, source records, embedded notices and 5,306 archive member CRCs. The runner document digest is `303616b6437e10d9c86974ff057876c0010f6af46e17ced1787f71807c144df1`. Its script hash matches the CSP, with COOP, COEP, Trusted Types and network restrictions intact. Asset size compatibility is confirmed for the tested package. Review actual HTTPS policy responses and release licensing before host deployment.
+
+### Reproduce the reviewed evidence
+
+Use the pinned toolchain and local verified runtime assets from the [build record](web-build.md). The browser harness starts disposable loopback hosts with synthetic data. Start from the minified package built for the reviewed source and use `--sources` for source parity.
+
+```sh
+pnpm run typecheck-client
+node scripts/test-tmc-web.mts --audit-ai
+node scripts/test-tmc-web.mts --python --audit-ai
+node scripts/test-tmc-web.mts --mock-ai
+node scripts/test-tmc-web.mts --measure-startup
+node scripts/tmc-python/test.mts
+node scripts/tmc-python/trace.test.mts --measure
+```
+
+The named Linux Chromium build is the verified browser for this review. Real mobile and constrained hardware, Firefox and WebKit, screen readers, fresh desktop packaging and production equivalent headers remain separate work. The source harness can report optional CSS or extension 404s and a deliberate runtime preparation failure. The packaged harness uses the actual built output and has a known optional language-detection 404.
+
+The new minified package passed all three Chromium application modes. The default mode retained the five lessons, exercise feedback, project and ZIP recovery, and direct invocation of the disabled generator returned without prompting. The configured mode passed ordinary and recorded scientific execution, output and bounded PNGs, reviewed write-back and rollback, live input and termination. It kept the synthetic execution output out of IndexedDB and Web Storage. The opt-in mock mode passed consent, refusal, selected excerpt, stale request cancellation, and explicit review of the returned JSON. All three browser audits observed zero outbound requests, sockets or service workers. Packaged playback rendered 39 seeks at 0.15 ms median and 0.89 ms maximum. The single ordinary and recorded scientific scenarios took 38.1 seconds and 40.0 seconds respectively including picker automation, with figure download included in the recording result.
+
+### Workbench startup comparison
+
+| Minified package | Context | Samples | Shell visible ms, median / p95 | Transfer bytes to shell | Encoded body bytes to shell |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Verified Phase 4 package | Fresh | 20 | 3,719 / 4,477 | 29,235,352 | 29,232,652 |
+| Verified Phase 4 package | Reload | 20 | 1,283 / 1,591 | 29,235,352 | 29,232,652 |
+| Phase 5 candidate | Fresh | 20 | 3,837 / 4,222 | 29,242,124 | 29,239,424 |
+| Phase 5 candidate | Reload | 20 | 1,336 / 1,585 | 29,242,124 | 29,239,424 |
+
+The local host served uncompressed bodies and the measured reload transferred the same bytes as the fresh load. Candidate transfer grew by 6,772 bytes to the measured shell. The candidate fresh median rose by 118 ms and reload median by 53 ms, with overlapping observed ranges across sequential batches. Peak sampled Chromium PSS for startup was 532,791 KiB for the baseline and 543,512 KiB for the candidate. These differences need repeat measurements on representative devices to establish a regression. The phase retains the existing production configuration and resource ceilings. The measurements favour investigating transfer and runtime startup at the host rehearsal before changing trace capture or worker budgets.
+
+## Phase 5E static cache feasibility
+
+Versioned static caching is a candidate for a separately approved experiment. The workbench, runner, runtime, wheels and response policies must be tied to one release manifest. Carry the exact same cache partition and eligibility rules through staging, rollback and any host adapter. Keep the Python runner isolated on its own site. It needs no service worker and must retain its credential-free, integrity-verified transfer from the application.
+
+| Design | Acceptance evidence before implementing or claiming offline support |
+| --- | --- |
+| Content-addressed static allow-list | Cache only reviewed GET responses for exact release asset paths. Verify digest, MIME type and isolation-relevant headers against the manifest. Exclude redirects, opaque responses, mutable entries, user URLs, prompts, generated drafts, project files, datasets, recordings and credentials. |
+| Release activation | Validate a complete candidate in a separate cache before publishing its ready marker. Keep the current manifest intact during interrupted downloads or quota errors. Pin active tabs to the manifest that started them. Leave existing network-only startup operational when caching is disabled. |
+| Cross-site isolation | Keep application scope separate from the runner origin. Verify COOP, COEP, CORP, frame CSP, CSP script hashes and Trusted Types at the target host on cache hits, misses and resumed downloads. Check integrity on worker boot even when assets were cached. |
+| Recovery and rollback | Test interrupted fetch, mixed manifests, corrupt bytes, eviction, new/old tabs, failed worker update, offline reload and rollback to the previous verified release. An incomplete offline release needs an explicit error and a recovery path. Stored projects must survive cache replacement. |
+| Storage and performance | Estimate the extra space for two release generations. Measure startup, installation, eviction and recovery on real devices, slow links and private profiles. Compare against normal HTTP caching and retain the existing project and execution limits. |
+
+Phase 5 uses ordinary browser caching in benchmark reloads. Service worker, managed offline caches, live models, new services, release and expenditure retain their separate approval gates.
