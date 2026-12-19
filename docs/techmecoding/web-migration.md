@@ -1,12 +1,12 @@
 # TechMeCoding web migration
 
-**Phase 3 integrated · Phase 4 in integration review** | [Security evidence](web-python-security.md) · [Dependency triage](web-dependencies.md) | [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
+**Phase 4 integrated · Phase 5 awaiting owner approval** | [Security evidence](web-python-security.md) · [Dependency triage](web-dependencies.md) · [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
 
 The goal is to take a beginner from a prediction to a real, editable, multi-file Python project in a browser. Ordinary editing, execution, tracing and data analysis must work without local installation, an account, AI or uploading the project. Preserve desktop releases and real-tool instruction throughout. This document distinguishes the current baseline from proposals that need experiments and approval.
 
 ## Current integration
 
-The Phase 3 implementation was integrated through `e8400400f384`. The owner merged its documentation in #29 at `386388498c0a` and approved the bounded Phase 4 tracing architecture. The Phase 4 review branches add opt-in lesson and project recording for the approved Chromium configuration. The owner will integrate the branches in order, then the actual merged tree requires verification. [Phase 3 checkpoint](web-phase-3-validation.md#merged-branch-verification) · [Phase 4 review](web-phase-4-validation.md) · [Phase 5 readiness](web-phase-5-readiness.md)
+The owner manually integrated Phase 4 through #33 at `cea806ab17cc48b9346258b68a786db40cf27b17`. Each squash matched its reviewed tree. The merged workbench supports opt-in lesson and selected-project recording, including scientific runs, on the approved Linux Chromium configuration. Unconfigured hosts retain authored examples, drafts and local project tools. The validation record describes the reruns, reused package and remaining release gates. [Phase 3 checkpoint](web-phase-3-validation.md#merged-branch-verification) · [Phase 4 merged validation](web-phase-4-validation.md#merged-branch-verification) · [Phase 5 readiness](web-phase-5-readiness.md)
 
 ## Starting point
 
@@ -48,7 +48,7 @@ Ordinary saves should proceed without repeated prompts. Require explicit authori
 ### Run a draft or file
 
 1. Only an approved host can enable [browser Python](web-python-security.md). Preparation does not run a lesson. Each explicit run uses a fresh opaque frame and worker. Draft and editor actions send a single bounded source snapshot. [Run Project](web-project-python.md) uses a saved entry and the selected inputs. The host keeps project identity and private lesson progress local.
-2. A private port carries run-scoped, sequenced, bounded output and input events. JSPI handles interactive input. Stop discards the worker, and an external watchdog limits the run including prompts. The browser has no guaranteed hard heap ceiling. The Phase 4 review adds versioned trace batches and checked snapshot line references.
+2. A private port carries run-scoped, sequenced, bounded input, output and recording messages. JSPI handles interactive input. Stop discards the worker, and an external watchdog limits the run including prompts. The browser has no guaranteed hard heap ceiling. Recording batches use a versioned protocol and checked snapshot line references.
 3. [Run with Libraries](web-scientific-python.md) loads the selected verified dependency set. The runtime cannot install arbitrary packages or fetch additional data. PNGs use a bounded, validated path to canvas. Project changes require review before a transactional save.
 
 ### Keep one project consistent
@@ -60,7 +60,7 @@ Ordinary saves should proceed without repeated prompts. Require explicit authori
 
 ### Teach from execution
 
-The owner approved the Phase 4 architecture after #29. The review implementation uses scoped, bounded CPython observations on the existing execution boundary. The review record describes the exact limits, unsupported operations and evidence. [Approved assessment](web-phase-4-readiness.md) · [Phase 4 validation](web-phase-4-validation.md)
+The integrated Phase 4 workbench uses scoped, bounded CPython observations on the existing execution boundary. The validation record describes the limits, unsupported operations and evidence on the merged revision. [Approved assessment](web-phase-4-readiness.md) · [Phase 4 validation](web-phase-4-validation.md)
 
 The v1 author frames retain their original source. Recording uses a bounded `sys.settrace` observer in the pinned browser runtime and preserves the desktop process path. A line event describes state before the numbered line. Author frames can describe the effects after it. The versioned protocol carries checked source and invocation identities, local and global scopes, output offsets and truncation. Backwards playback visits historical observations. Stop terminates the worker. Exercise checking uses the existing lesson data independently of observations from learner code.
 
@@ -109,4 +109,4 @@ The owner subsequently approved the [four Phase 3 decisions](web-phase-3-plan.md
 
 The original documentation checkpoint is `2232559a09cda4297a186446628b7b3bed6c4bf7`. Preserve the separate semver investigation. Both Phase 2 monitoring tasks are paused. No further evidence is required for the four confirmed Dependabot fixes.
 
-Integrate Phase 4 in PR order after owner review. Compare each squash with the recorded tree before reusing results, then validate the actual combined `web-migration` tip. Preserve the independent semver work and release approvals. The next implementation gate requires explicit approval of the Phase 5 assessment. [Phase 4 review evidence](web-phase-4-validation.md) · [Phase 5 approval decisions](web-phase-5-readiness.md#decisions-for-the-owner)
+Use the verified Phase 4 integration tree as the baseline for Phase 5 planning. Preserve the independent semver work and release approvals. The proposed first implementation step is a provider-free baseline and a mock-only tutoring slice, subject to explicit owner approval. Provider connectivity, offline support claims and distribution remain separate decisions. [Phase 4 merged validation](web-phase-4-validation.md#merged-branch-verification) · [Phase 5 approval decisions](web-phase-5-readiness.md#decisions-for-the-owner)
