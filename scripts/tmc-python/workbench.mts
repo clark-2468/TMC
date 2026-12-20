@@ -10,7 +10,7 @@ import { basename, dirname, join } from 'node:path';
 import { sites } from './server.mts';
 import { workerSource } from './worker.mts';
 
-export async function checkPython(page: Page, appOrigin: string, entry: string, open: (page: Page, name: string, contents: string) => Promise<void>, runtime: { assets: Map<string, Buffer>; available: boolean; runnerOrigin: string }) {
+export async function checkPython(page: Page, appOrigin: string, entry: string, open: (page: Page, name: string, contents: string) => Promise<void>, runtime: { assets: Map<string, Buffer>; available: boolean; runnerOrigin: string }, audit = false) {
 	const assets = runtime.assets;
 	const host = await sites(assets, workerSource(), appOrigin);
 	try {
@@ -112,14 +112,14 @@ export async function checkPython(page: Page, appOrigin: string, entry: string, 
 		console.log('Python editor run passed after termination');
 		expect(wheels.size).toBe(0);
 		await checkProjects(page, entry, wheels);
-		await checkLearningRecording(page, open);
+		await checkLearningRecording(page, open, audit);
 		expect(host.blocked).toEqual([]);
 	} finally {
 		host.close();
 	}
 }
 
-async function checkLearningRecording(page: Page, open: (page: Page, name: string, contents: string) => Promise<void>) {
+async function checkLearningRecording(page: Page, open: (page: Page, name: string, contents: string) => Promise<void>, audit: boolean) {
 	const contents = await readFile(join(import.meta.dirname, '../../docs/techmecoding/variables-and-loop.tmc.json'), 'utf8');
 	await open(page, 'recording-parity.tmc.json', contents);
 	const lesson = page.locator('.tmc-lesson:visible').filter({
@@ -160,14 +160,60 @@ async function checkLearningRecording(page: Page, open: (page: Page, name: strin
 	await expect(lesson.locator('.tmc-code .view-lines')).toContainText('score = 5');
 	expect(await author.innerText()).toBe(example);
 	await page.setViewportSize({ width: 740, height: 820 });
-	await edit('score = 10\nprint(score)');
+	const outputMarker = 'tmc-synthetic-' + 'ephemeral-output';
+	await edit(audit ? 'score = 10\nprint(score)\nprint("tmc-synthetic-" + "ephemeral-output")' : 'score = 10\nprint(score)');
 	await button('Record Execution').click();
 	await expect(recording.getByRole('status')).toHaveText('Recording finished.', { timeout: 90000 });
-	await expect(recording.locator('.tmc-recording-stdout')).toHaveText('10');
+	const stdout = recording.locator('.tmc-recording-stdout');
+	if (audit) {
+		await expect(stdout).toContainText(outputMarker);
+		await expect(stdout).toContainText('10');
+		await assertEphemeralOutput(page, outputMarker);
+	} else {
+		await expect(stdout).toHaveText('10');
+	}
 	await expect(recording.getByRole('slider', { name: 'Recording event' })).toBeVisible();
 	await expect(feedback).toHaveText('Correct.');
 	expect(await author.innerText()).toBe(example);
 	console.log('Published example and feedback preserved after edited recordings, live input, navigation and narrow viewport');
+}
+
+async function assertEphemeralOutput(page: Page, marker: string): Promise<void> {
+	const persisted = await page.evaluate(async marker => {
+		const databases = await indexedDB.databases();
+		for (const { name } of databases) {
+			if (!name) {
+				continue;
+			}
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				const request = indexedDB.open(name);
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error);
+			});
+			try {
+				for (const name of db.objectStoreNames) {
+					const values = await new Promise<unknown[]>((resolve, reject) => {
+						const request = db.transaction(name).objectStore(name).getAll();
+						request.onsuccess = () => resolve(request.result);
+						request.onerror = () => reject(request.error);
+					});
+					if (JSON.stringify(values, (_key, value) => {
+						if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
+							return new TextDecoder().decode(value);
+						}
+						return value;
+					}).includes(marker)) {
+						return true;
+					}
+				}
+			} finally {
+				db.close();
+			}
+		}
+		return [...Object.values(localStorage), ...Object.values(sessionStorage)].some(value => value.includes(marker));
+	}, marker);
+	expect(persisted).toBe(false);
+	console.log('Synthetic recording output stayed out of IndexedDB and Web Storage');
 }
 
 async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
