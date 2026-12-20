@@ -18,6 +18,7 @@ export interface IResult {
 	trace: TraceBatch[];
 	traceEnd?: TraceEnd;
 	firstEvent?: number;
+	firstOutput?: number;
 	traceWireBytes: number;
 	largestBatch: number;
 }
@@ -118,6 +119,7 @@ export async function exercise(options: {
 					clearTimeout(deadline);
 					deadline = window.setTimeout(() => finish('timeout'), options.timeout ?? 5000);
 				} else if (type === 'stdout' || type === 'stderr') {
+					result.firstOutput ??= Math.round(performance.now() - start);
 					result[type] += text;
 					if (options.stop && text.includes('started')) {
 						clearTimeout(deadline);
