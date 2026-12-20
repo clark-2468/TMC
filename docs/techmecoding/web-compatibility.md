@@ -16,6 +16,10 @@ Phase 2 validation covered the merged workbench at `04ef21bbd96` in Linux Chromi
 
 The four manual merges ended at `cea806ab17cc48b9346258b68a786db40cf27b17`. Linux Chromium 156 verified live recording, playback and selected-project scientific runs on the configured host. The unconfigured package retained all five lessons, saved draft recovery and portable ZIP restore, with execution and recording unavailable. Coverage also includes a 740×820 viewport, keyboard seeking and reduced motion. Firefox, WebKit, real mobile devices, assistive technology and fresh desktop packaging require separate validation. [Approved assessment](web-phase-4-readiness.md) · [Phase 4 merged validation](web-phase-4-validation.md#merged-branch-verification)
 
+## Phase 5 integration
+
+The owner integrated the provider-free baseline and opt-in local mocks through #38 at `9d7b95b83468f2008048c4fc496991fb246f50f7`. The verified configuration is Linux Chromium 156.0.8078.79 with local staged assets. All five lessons, seven scientific libraries, project and ZIP recovery, recording and the existing execution boundary remain covered. [Phase 5 closeout](web-phase-5-validation.md#merged-branch-verification)
+
 ## Learning and IDE requirements
 
 | Requirement | Status | Evidence or acceptance test |
@@ -54,13 +58,13 @@ The four manual merges ended at `cea806ab17cc48b9346258b68a786db40cf27b17`. Linu
 | Autosave, progress, imports, generated outputs, refresh and reopen | Partially supported | Lesson autosave, stale-revision rejection, transaction abort and previous revision recovery tested. Project imports and CSV autosave tested. Generated binary and spreadsheet files tested. Full browser restart, private mode and eviction remain open. |
 | Scientific packages, data import, cleaning and result exports | Partially supported | [Seven verified libraries](web-scientific-python.md) in the Chromium workbench. CSV cleaning, XLSX write and reopen, JSON, numerical and symbolic work and a regression prediction passed. Test other engines, large datasets and native differences. |
 | Figures and image output | Partially supported | Matplotlib Agg displayed two figures with four chart types and downloaded a PNG. Limit of four figures per run, 1 MiB and 1,600 × 1,200 per PNG. Interactive plots, accessible alternatives and decoder stress tests remain open. |
-| §§6, 11 · Tutor questions, examples, hints, feedback, exercises and trace explanations | Partially supported | Model service, question, step title and instructions, opt-in draft up to 4,000 characters. No verified web provider or automatic trace context. Test disclosure and denied requests. |
-| §§6, 7, 11 · Structured lesson generation | Partially supported | Topic consent, timeout, bounded response, parser and review editor. Test missing models, network and rate errors, malformed and interrupted output. |
+| §§6, 11 · Tutor questions, examples, hints, feedback, exercises and trace explanations | Partially supported | The local mock requires trusted host opt-in and per-request consent. Verified exact preview, opt-in draft selection, denial, cancellation and stale replies. Live provider and trace explanations remain open. [Tutor evidence](web-phase-5-validation.md#phase-5b-mock-tutor-boundary) |
+| §§6, 7, 11 · Structured lesson generation | Partially supported | The local mock returns a validated v1 JSON draft for manual review. Topic consent, disabled capability, malformed replies and rejected output passed. Live model reliability and evaluation remain open. [Generator evidence](web-phase-5-validation.md#phase-5c-mock-lesson-generation) |
 | §11 · Shared-key AI | Requires optional backend infrastructure | Only if approved. No shared secrets on the client. Edit, import, run and learn independently of this service. |
 | §§9–11 · Isolation, resource controls, network and data privacy | Partially supported | See the [tested opaque frame, restrictions and residual risks](web-python-security.md). Production credentials, low-memory devices and other browsers need separate assessment. |
 | Windows process launch dependencies | Requires additional investigation | [Both fixes merged](security-remediation/2026-12-15-cross-spawn.md#verification-after-integration). Windows native and batch checks passed. Four alerts verified fixed. Desktop packaging and agent artefact identity remain unverified. |
 | §2 · Windows, macOS, Linux, ChromeOS, tablets and phones | Requires additional investigation | Test Chrome and Edge, Firefox and real Safari. Include Chromebook, Android and iPadOS with touch, soft keyboard, hardware shortcuts, narrow views and memory pressure. Chromium on Linux is one data point. |
-| Offline, PWA, cache updates and network recovery | Requires additional investigation | Manifest assets alone give no assurance. Test fresh and warm disconnected starts, interrupted package loads, mixed versions, cache eviction and rollback. |
+| Offline, PWA, cache updates and network recovery | Requires additional investigation | Phase 5 assessed static cache feasibility. Disconnected starts, interrupted asset loads, mixed versions, eviction and rollback require separately approved implementation and tests. [Cache feasibility](web-phase-5-validation.md#phase-5e-static-cache-feasibility) |
 | §§12–15 · Build, testing, branch protection and release | Partially supported | Targeted browser CI and CodeQL branch coverage. [Dependency priorities](web-dependencies.md), native smoke, public hosting and release checks remain open. |
 
 ## All five published lessons

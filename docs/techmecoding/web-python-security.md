@@ -4,6 +4,12 @@
 
 **Decision 04 approved for gated hosts only.** The initial synthetic experiment at `8d8fa658c65` preceded workbench integration. Evidence is limited to Linux Chromium 156.0.8078.79. There is no deployed origin, user content, server execution, account or shared secret. Recheck containment before widening the audience, adding packages or connecting persistence.
 
+## Integrated scope through Phase 5
+
+The Phase 5 squash chain preserves the Phase 4 runner, dependency inputs, storage and execution controls. Packaged Chromium audits on the merged source cover default, configured isolated Python and opt-in mock modes. They observe only fixture traffic on approved loopback origins and check for unexpected outbound requests, sockets or service workers. The configured audit verifies sampled synthetic recording output stayed out of IndexedDB and Web Storage. These results apply to the tested origins, browser and fixtures. [Phase 5 closeout](web-phase-5-validation.md#merged-branch-verification)
+
+The optional mock runs on the workbench side. Its interface receives the confirmed bounded payload and cancellation token. Selected draft text requires opt-in per request, and traces, Python output, datasets and unselected project files stay outside automatic context. The tutor renders text and the strict v1 generator opens an unsaved editor for manual review. The Python runner retains its original port and authority. Production hosting, real providers, retention, shared credentials and offline caches retain their separate approval gates. [Phase 5 data-flow review](web-phase-5-validation.md#regression-and-privacy) · [Phase 6 security prerequisites](web-phase-6-readiness.md#security-and-resource-prerequisites)
+
 ## Integrated scope through Phase 4
 
 The Phase 3 checkpoint integrates the approved snapshot bridge and scientific packages. Project execution is a separate, explicit action. The owner then approved opt-in recording and manually merged it into `web-migration` through `cea806ab17cc48b9346258b68a786db40cf27b17`. The earlier findings below cover the original single-source path. [Phase 3 merge](web-phase-3-validation.md#merged-branch-verification) · [Phase 4 threat review](web-phase-4-readiness.md#security-and-privacy) · [Merged trace verification](web-phase-4-validation.md#merged-branch-verification)
