@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { createHash, X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
 import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -122,7 +123,10 @@ export async function rehearse(root: string, certPath: string, keyPath: string) 
 	});
 	server.on('upgrade', (_, socket) => socket.destroy());
 	await once(server.listen(Number(app.port), '127.0.0.1'), 'listening');
-	return { server, appOrigin: app.origin, runnerOrigin: runner?.origin };
+	const hosts = [app, runner].flatMap(site => site ? [`MAP ${site.hostname} 127.0.0.1`] : []);
+	const pin = createHash('sha256').update(new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
+	const chromiumArgs = ['--no-proxy-server', `--host-resolver-rules=${hosts.join(', ')}, MAP * ~NOTFOUND`, `--ignore-certificate-errors-spki-list=${pin}`];
+	return { server, appOrigin: app.origin, runnerOrigin: runner?.origin, chromiumArgs };
 }
 
 if (import.meta.main) {

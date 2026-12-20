@@ -170,7 +170,7 @@ The output contains `app/`, `runner/`, and `release.json`. Give each static site
 
 Use the verified cache instructions above for build-time Pyodide and wheel inputs. The stage checks pins before writing either root. The app and runner retain the existing offline execution boundary, and static asset requests remain on the application site. The workbench bundle keeps upstream extension and dependency notices. The Python wheels preserve their embedded licence files. Review distribution rights separately before publication.
 
-For local review, `TMC_WORKBENCH_REVISION` can identify an existing verified workbench build by its full commit. The stage checks the embedded commit and build date and refuses reuse if tracked workbench inputs differ. Only the release tools and this build guide may differ between the workbench and staging commits. The manifest records both commits and trees. Fresh release builds use the same revision for both.
+For local review, `TMC_WORKBENCH_REVISION` can identify an existing verified workbench build by its full commit. The stage checks the embedded commit and build date and compares tracked workbench inputs. Its exclusions cover the release tools, named browser test harnesses, the build-only workflow and migration Markdown. The manifest records both commits and trees. Fresh release builds use the same revision for both.
 
 The staged notice directory includes the upstream core runtime licences. The wheel inventory identifies the embedded package notices. [Pyodide 314.0.8 licence](https://github.com/pyodide/pyodide/blob/314.0.8/LICENSE) · [CPython 3.14.2 licence](https://github.com/python/cpython/blob/v3.14.2/LICENSE) · [Scientific package inventory](web-scientific-python.md#inventory)
 
@@ -199,3 +199,21 @@ node scripts/tmc-release/archive.mts ../tmc-candidate ../tmc-candidate.tar.gz
 ```
 
 Keep the last verified application and runner pair available. Restore both roots and their recorded response headers together. Preserve the original application origin for access to browser projects. Verify the old manifest, restart the local HTTPS fixture for that pair, reopen a synthetic project and export its files for byte comparison. Re-enable Python only after confirming the runner and runtime asset checks. The loopback rehearsal switched from the configured package to its verified unconfigured variant and back, reopened the project at the same origin, and recovered the original file bytes. Coordinate hosted rollbacks separately because the two proposed static projects have independent deployment histories. [Paired rollback procedure](web-phase-6-hosting.md#rollback-and-recovery)
+
+## Phase 6E browser and startup checks
+
+Use the same staged roots and loopback certificate. The startup measurement uses 20 new contexts and one reload in each context. Each sample ends when the shell appears. Transfer counts cover resources observed at that boundary. Run the browser separately from packaging and compilation for comparable measurements.
+
+```sh
+node scripts/tmc-release/measure-startup.mts ../tmc-candidate ../tmc-local-tls/local.crt ../tmc-local-tls/local.key
+```
+
+The unconfigured stage supports the ordinary lesson, project and ZIP tests. Pass `--mobile` to its release test for a Chromium Pixel 7 emulation with an 80 ms simulated latency and a 12 Mbit/s download cap. For the local mock fixture, pass `--mock-ai` when staging and run the corresponding tests with the same explicit flag. The opt-in uses the existing deterministic mock and keeps its preview, consent and manual lesson-review steps.
+
+```sh
+TMC_RELEASE_DIR=../tmc-default TMC_RELEASE_CERTIFICATE=../tmc-local-tls/local.crt \
+  TMC_RELEASE_KEY=../tmc-local-tls/local.key node scripts/test-tmc-web.mts --audit-ai
+node scripts/tmc-release/test.mts ../tmc-default ../tmc-local-tls/local.crt ../tmc-local-tls/local.key --mobile
+TMC_RELEASE_DIR=../tmc-mock TMC_RELEASE_CERTIFICATE=../tmc-local-tls/local.crt \
+  TMC_RELEASE_KEY=../tmc-local-tls/local.key node scripts/test-tmc-web.mts --mock-ai
+```
