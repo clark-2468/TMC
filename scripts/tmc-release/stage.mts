@@ -172,23 +172,23 @@ const appHeaders = headerFile({
 	'Referrer-Policy': 'no-referrer',
 	'Cache-Control': 'no-cache',
 	'Content-Security-Policy': [
-		"default-src 'none'",
+		'default-src \'none\'',
 		`script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-${extensionHash}'`,
-		"style-src 'self' 'unsafe-inline'",
-		"img-src 'self' data: blob:",
-		"font-src 'self' data: blob:",
-		"media-src 'self' blob:",
-		"worker-src 'self' blob:",
+		'style-src \'self\' \'unsafe-inline\'',
+		'img-src \'self\' data: blob:',
+		'font-src \'self\' data: blob:',
+		'media-src \'self\' blob:',
+		'worker-src \'self\' blob:',
 		`frame-src 'self'${runner ? ` ${runner.origin}` : ''}`,
-		"connect-src 'self'",
-		"frame-ancestors 'self'",
-		"base-uri 'none'",
-		"form-action 'none'",
+		'connect-src \'self\'',
+		'frame-ancestors \'self\'',
+		'base-uri \'none\'',
+		'form-action \'none\'',
 	].join('; '),
 });
 // The workbench entry points enforce Trusted Types. The upstream extension host document
 // has its own hash-pinned bootstrap and worker policy, independent of the Python runner.
-const trustedTypes = { 'Content-Security-Policy': "require-trusted-types-for 'script'" };
+const trustedTypes = { 'Content-Security-Policy': 'require-trusted-types-for \'script\'' };
 await record('app/_headers', [appHeaders, headerFile(trustedTypes, '/'), headerFile(trustedTypes, '/index.html')].join('\n'));
 await record('runner/index.html', sandbox.body);
 await record('runner/_headers', headerFile({ ...sandbox.headers, 'Cache-Control': 'no-cache' }));
