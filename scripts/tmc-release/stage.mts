@@ -33,12 +33,12 @@ function digest(bytes: Buffer | string) {
 	return createHash('sha256').update(bytes).digest('hex');
 }
 
-function headerFile(headers: Record<string, string>) {
+function headerFile(headers: Record<string, string>, path = '/*') {
 	const lines = Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`);
 	if (lines.some(line => line.length > 2000 || /[\r\n]/.test(line))) {
 		throw new Error('Invalid static hosting header');
 	}
-	return ['/*', ...lines, ''].join('\n');
+	return [path, ...lines, ''].join('\n');
 }
 
 const [, , outputPath, application, execution, ...extra] = process.argv;
@@ -55,13 +55,20 @@ if (git('status', '--porcelain=v1', '--untracked-files=no')) {
 	throw new Error('Commit tracked build inputs before staging');
 }
 const revision = git('rev-parse', 'HEAD');
+const workbenchRevision = process.env.TMC_WORKBENCH_REVISION ?? revision;
+if (!/^[0-9a-f]{40}$/.test(workbenchRevision) || git('rev-parse', `${workbenchRevision}^{commit}`) !== workbenchRevision) {
+	throw new Error('Expected a full workbench build commit');
+}
+if (workbenchRevision !== revision && git('diff', '--name-only', workbenchRevision, revision, '--', '.', ':(exclude)scripts/tmc-release/**', ':(exclude)docs/techmecoding/web-build.md')) {
+	throw new Error('Workbench build inputs differ from the staging revision');
+}
 const product = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8')) as { version: string; type: string };
 const mainCode = await readFile(join(packageRoot, main), 'utf8');
-if (product.type !== 'module' || !mainCode.includes(`commit:"${revision}"`)) {
-	throw new Error('Build the minified workbench from the exact staging revision first');
+if (product.type !== 'module' || !mainCode.includes(`commit:"${workbenchRevision}"`)) {
+	throw new Error('Build the minified workbench from the verified workbench revision first');
 }
 const buildDate = await readFile(join(packageRoot, 'out/date'), 'utf8');
-if (new Date(buildDate).getTime() !== new Date(git('log', '-1', '--format=%cI')).getTime()) {
+if (new Date(buildDate).getTime() !== new Date(git('log', '-1', '--format=%cI', workbenchRevision)).getTime()) {
 	throw new Error('Packaged build date differs from the source commit');
 }
 const extensionDocument = await readFile(join(packageRoot, extensionFrame), 'utf8');
@@ -126,6 +133,10 @@ for (const name of ['LICENSE.txt', 'ThirdPartyNotices.txt']) {
 	await record(`app/${name}`, await readFile(join(repo, name)));
 }
 await record('app/PythonNotices.md', await readFile(join(repo, 'docs/techmecoding/web-scientific-python.md')));
+await mkdir(join(output, 'app/notices'));
+for (const name of ['Pyodide.txt', 'CPython.txt']) {
+	await record(`app/notices/${name}`, await readFile(join(import.meta.dirname, 'notices', name)));
+}
 
 await record('app/index.html', `<!doctype html>
 <html lang="en">
@@ -152,7 +163,7 @@ create(document.body, {
 });
 `);
 await record('app/404.html', '<!doctype html><html lang="en"><meta charset="utf-8"><title>File unavailable</title><p>File unavailable.</p></html>\n');
-await record('app/_headers', headerFile({
+const appHeaders = headerFile({
 	'Cross-Origin-Opener-Policy': 'same-origin',
 	'Cross-Origin-Embedder-Policy': 'require-corp',
 	'Cross-Origin-Resource-Policy': 'same-origin',
@@ -172,11 +183,15 @@ await record('app/_headers', headerFile({
 		"frame-ancestors 'self'",
 		"base-uri 'none'",
 		"form-action 'none'",
-		'require-trusted-types-for \'script\'',
 	].join('; '),
-}));
+});
+// The workbench entry points enforce Trusted Types. The upstream extension host document
+// has its own hash-pinned bootstrap and worker policy, independent of the Python runner.
+const trustedTypes = { 'Content-Security-Policy': "require-trusted-types-for 'script'" };
+await record('app/_headers', [appHeaders, headerFile(trustedTypes, '/'), headerFile(trustedTypes, '/index.html')].join('\n'));
 await record('runner/index.html', sandbox.body);
 await record('runner/_headers', headerFile({ ...sandbox.headers, 'Cache-Control': 'no-cache' }));
+await record('runner/404.html', '<!doctype html><html lang="en"><meta charset="utf-8"><title>File unavailable</title><p>File unavailable.</p></html>\n');
 
 const lockfiles = Object.fromEntries(await Promise.all(['pnpm-lock.yaml', 'build/pnpm-lock.yaml', 'remote/pnpm-lock.yaml'].map(async name =>
 	[name, digest(await readFile(join(repo, name)))])));
@@ -185,6 +200,8 @@ await writeFile(join(output, 'release.json'), JSON.stringify({
 	version: product.version,
 	revision,
 	tree: git('rev-parse', 'HEAD^{tree}'),
+	workbenchRevision,
+	workbenchTree: git('rev-parse', `${workbenchRevision}^{tree}`),
 	buildDate,
 	node: process.version,
 	lockfiles,
