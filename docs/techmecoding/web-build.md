@@ -139,3 +139,20 @@ See [Explorer, recovery and ZIP tests](web-project-files.md) for scope. The [mer
 ## Phase 3D scientific assets
 
 The staging command and the opt-in workbench test now include all [21 pinned wheels](web-scientific-python.md). Staging downloads the exact archives from the Pyodide distribution, a verified official recipe release for Pillow 13.0.0 and two PyPI release URLs. The 310,596,029-byte recipe archive is a build input only. Use the verified individual wheel cache to avoid repeat build downloads. To reuse verified local inputs set TMC_PYODIDE to the directory of the five runtime files and TMC_WHEELS to the directory containing the wheels. Both paths are optional and all digests are still verified. Never serve a local cache directory. Stage to a new location and keep both generated trees private. The learner application fetches only selected dependencies on demand from the configured application site. Re-stage the execution page and its matching CSP hash with every worker change.
+
+## Phase 5 merged package and checks
+
+The merged Phase 5 source tree is `36e4bea069e441955c60862988886d5808dbb546` at `9d7b95b83468f2008048c4fc496991fb246f50f7`. Reuse the locally built `vscode-web-min` package from `479ecdc5c421437d29367cf99de8ae8e3b5a4610` for verification. The build input differs from the merged source solely in the Phase 5 validation Markdown. The verified inventory covers 2,351 files totalling 294,844,791 bytes across the workbench and staged runtime, with the largest asset 1,053,299 bytes below the 25 MiB ceiling. [Package identity and build inputs](web-phase-5-validation.md#package-identity-and-size) · [Merged checks](web-phase-5-validation.md#merged-branch-verification)
+
+Using the pinned Node, pnpm, Chromium and verified local runtime files, run the packaged checks in disposable profiles. The harness starts local loopback fixtures.
+
+```sh
+node scripts/test-tmc-web.mts --audit-ai
+node scripts/test-tmc-web.mts --mock-ai
+node scripts/test-tmc-web.mts --python --audit-ai
+node scripts/tmc-python/test.mts
+node scripts/tmc-python/trace.test.mts
+node scripts/test-tmc-web.mts --measure-startup
+```
+
+Set `TMC_CPYTHON` to the pinned 3.14.2 binary for the native trace comparison. The startup harness collects 20 fresh contexts and 20 paired reloads. Preserve the distinction between the local verification harness and the separately reviewed Phase 6 host and release artefacts. [Phase 6 rehearsal proposal](web-phase-6-readiness.md)

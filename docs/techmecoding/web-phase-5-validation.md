@@ -130,3 +130,66 @@ Versioned static caching is a candidate for a separately approved experiment. Th
 | Storage and performance | Estimate the extra space for two release generations. Measure startup, installation, eviction and recovery on real devices, slow links and private profiles. Compare against normal HTTP caching and retain the existing project and execution limits. |
 
 Phase 5 uses ordinary browser caching in benchmark reloads. Service worker, managed offline caches, live models, new services, release and expenditure retain their separate approval gates.
+
+## Merged branch verification
+
+On 20 December 2026, the owner manually squash-merged all four Phase 5 implementation PRs into `web-migration`. GitHub reported the four merges and the final ref at `9d7b95b83468f2008048c4fc496991fb246f50f7`. Git verified each sole parent in order from the original baseline `a1413d7b4b26dc625921e3f4565a3ffa6285426d`, plus exact tree equality and the reviewed incremental binary patch for each squash.
+
+| PR | Final reviewed head | Actual squash | Verified tree |
+| --- | --- | --- | --- |
+| [#35](https://github.com/clark-2468/TMC/pull/35) | `df91250a6b30146bb7049e84b3219f95fb3b6906` | `7b300883a397d11fd3e12d1b87dabae0d2245ccb` | `ccde7cb95c3c4fa65cdece921b86c0b71d6b9124` |
+| [#36](https://github.com/clark-2468/TMC/pull/36) | `8b2ec60e22c1608fa3ee15094e2e1aa1469970dc` | `aa8c7294aed06c8364572cc7e68480bcd233029b` | `c0863035dc7553ed593c2c643ec31896817c7298` |
+| [#37](https://github.com/clark-2468/TMC/pull/37) | `b40f9edfa6e01da9b39fc2842a3ba6b2ad2d3d7c` | `a86ff5bcbd64506bddd97740b3af4f0caaa1ad49` | `73b29d2e91187e0352cd9403fdf30ab36a3fd6ed` |
+| [#38](https://github.com/clark-2468/TMC/pull/38) | `cfc83f7183bae807da0840feb7dd7618e65c1f57` | `9d7b95b83468f2008048c4fc496991fb246f50f7` | `36e4bea069e441955c60862988886d5808dbb546` |
+
+The final tree is identical to the cumulative review at `e25b17651f7a5ec50690c8ccdb42a2a3fe130237`. It differs from the retained minified build input `479ecdc5c421437d29367cf99de8ae8e3b5a4610` only in this Markdown file. Package manifests, lockfiles, runner, runtime asset sourcing and production Python boundaries match the baseline. The identical inputs justify reusing the full type and lint checks, 42 Chromium unit tests, 66 build regressions and 80 measured isolated Python runs from four 20-sample scenarios.
+
+| PR | Checks on the final PR head | Checks on the actual squash |
+| --- | --- | --- |
+| #35 | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50525191064) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50525190888) | [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50608690105) |
+| #36 | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50609087210) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50609087195) | [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50620757410) |
+| #37 | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50620901729) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50620901723) | [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50632919293) |
+| #38 | [Chromium](https://github.com/clark-2468/TMC/actions/runs/50633073985) · [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50633073961) | [CodeQL](https://github.com/clark-2468/TMC/actions/runs/50638512321) |
+
+All five checks passed on each final PR head, including the three CodeQL analyses and aggregate check. The dedicated hosted Chromium workflow runs on pull requests. The post-merge CodeQL workflow covers JavaScript/TypeScript, Python and GitHub Actions on each actual squash.
+
+### Package and runtime identity
+
+Revalidated every one of the 2,351 files against the reviewed inventory by exact path, size and SHA-256. The package and staged runtime total 294,844,791 bytes. The largest file leaves 1,053,299 bytes of headroom below 25 MiB. Verified all 21 wheel hashes, versions, provenance records and notices, and 5,306 ZIP member CRCs. The 26 runtime assets match the earlier verified stage. The runner document digest remains `303616b6437e10d9c86974ff057876c0010f6af46e17ced1787f71807c144df1`, and the inline script and staged CSP agree. [Package record](#package-identity-and-size) · [Build and check commands](web-build.md#phase-5-merged-package-and-checks)
+
+### Post-merge browser, security and privacy
+
+The default, mock and configured audits ran from `9d7b95b83468f2008048c4fc496991fb246f50f7` against the verified retained package, with Node 24.22.1, pnpm 12.16.0 and Linux Chromium 156.0.8078.79. The harness reported zero outbound requests, sockets and service workers in all three modes. It exercised these synthetic scenarios:
+
+- Default host lesson import and recovery, all five lessons, direct invocation with the generator disabled, Explorer editing and ZIP recovery in a fresh browser context.
+- Mock-only consent, denial, the explicitly selected excerpt, stale lesson handling, and opening a validated JSON draft for manual review.
+- Configured Python readiness and recovery from a deliberate asset response failure, live input, Stop, Reset, project imports, reviewed write-back and rollback, multi-file traces, all seven scientific libraries and bounded PNG downloads. The synthetic recorded output was absent from the sampled IndexedDB and Web Storage.
+
+The standalone isolation suite also passed its policy, integrity, message validation, input, error, memory recovery, output limit and termination checks. The trace harness reproduced exact CPython 3.14.2 observations and desktop event and line parity. The recorded fixture still produced 46 events, and the cancellation, timeout and subsequent clean execution checks passed.
+
+The packaged test still reports an optional language-detection 404. Lesson and runtime assertions passed. The GitHub integration returned HTTP 403 for the Dependabot and code-scanning alert inventories. The linked workflow conclusions establish CI execution, and the owner's earlier direct verification remains the closure evidence for the four cross-spawn alerts. The alerts outside that verified set and the independent semver investigation remain release review items.
+
+### Post-merge performance repeat
+
+The startup repeat used the same verified minified bytes, loopback harness, toolchain and two-CPU workspace budget. Each fresh browser context was paired with a reload. P95 uses nearest rank.
+
+| Context | Samples | Reviewed shell visible ms, median / p95 | Post-merge shell visible ms, median / p95 | Post-merge transfer bytes to shell |
+| --- | ---: | ---: | ---: | ---: |
+| Fresh | 20 | 3,837 / 4,222 | 11,044 / 12,629 | 29,242,124 |
+| Reload | 20 | 1,336 / 1,585 | 6,311 / 7,610 | 29,242,124 |
+
+Both runs transferred the same bytes to the measured point. The post-merge startup series reached 665,628 KiB peak sampled Chromium PSS, compared with 543,512 KiB for the reviewed series. The single packaged scientific scenarios took 83.8 seconds ordinary and 95.3 seconds recorded in the repeat, compared with 38.1 and 40.0 seconds previously, including picker automation and the recorded figure download. Packaged playback measured 39 synchronous seeks at 0.17 ms median and 7.35 ms maximum. The local startup harness logged background request cancellations during reload and completed all 40 measurements.
+
+The same build had materially different timings between sessions. The cause was not isolated and the measurements do not establish production latency or a release budget. Retain this variance as an unresolved risk, compare runs on an idle representative host with production-equivalent serving, and establish a budget before changing any execution limit. The four earlier 20-sample isolated Python series remain the detailed reference for this exact runner and source.
+
+### Acceptance and subsequent decisions
+
+| Approved scope | Evidence and limits |
+| --- | --- |
+| 5A · Provider-free baseline and data flow | Default workbench retains lessons, local projects, recovery and opt-in browser Python. The audit constrains the model context boundary and confirms local-only communication for the exercised browser modes. |
+| 5B · Mock tutor | Trusted host opt-in and one-shot consent to the exact reviewed payload. Approved bounds remain 1,000 characters for the question, 4,000 for the optional excerpt, 16 KiB for the UTF-8 request and 8 KiB for the reply. Reused unit and refreshed packaged checks cover denied consent, stale replies and inert advice. |
+| 5C · Mock generator | Scope is topic plus fixed format, with the same request envelope and the existing 1 MiB v1 lesson limit. The completed response must validate before an unsaved JSON draft opens. Import and execution remain separate learner actions. |
+| 5D · Security and performance | The retained manifest, runtime policies, dependency inputs and reviewed execution limits match. Representative local Chromium timings and PSS are recorded with sample counts, alongside the fresh packaged and isolation checks. Real-device performance and hard browser memory limits require separate evidence. |
+| 5E · Integration and cache feasibility | All four squashes and incremental patches exactly match the reviewed implementation. This phase covers static-cache feasibility. Service workers, disconnected installation, mixed-version recovery, eviction and rollback need separate approval and implementation evidence. [Cache feasibility](#phase-5e-static-cache-feasibility) |
+
+Open release work includes additional browser engines, constrained real hardware, assistive technology, private browsing and eviction, fresh desktop packaging, production-equivalent HTTPS and isolation headers, distribution rights and dependency reachability. Live providers, identity, credentials, brokers, offline caching, public deployment, spending and integration into `main` retain independent approval gates. Phase 6 is a readiness assessment awaiting separate owner approval to implement. [Compatibility matrix](web-compatibility.md) · [Phase 6 readiness](web-phase-6-readiness.md)

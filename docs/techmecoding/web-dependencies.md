@@ -49,3 +49,7 @@ The merged web audit again showed no critical or cross-spawn records. Counts bel
 | Standalone Claude | 0 | 0 | 0 |
 
 See the independent [semver investigation](security-remediation/2026-12-16-semver.md). Prioritise reachable archive, Markdown, KaTeX and validator findings before introducing new import paths. No unrelated upgrades were applied.
+
+## Phase 5 integration
+
+The merged source retains the baseline dependency manifests and lockfiles. Root still pins cross-spawn 6.0.10 and 7.1.2, and build and standalone Claude pin 7.1.2. The Phase 5 package audit verifies all 21 wheel records and embedded notices. Registry audit counts describe the frozen dependency graphs. The GitHub API returned HTTP 403 for the default-branch alert inventory, so the owner's earlier direct verification remains the evidence for the four closed alerts. Review the independent semver investigation, reachable bundled advisories and distribution rights separately before release. [Phase 5 dependency and policy evidence](web-phase-5-validation.md#dependencies-and-policy) · [Cross-spawn closure](security-remediation/2026-12-15-cross-spawn.md#verification-after-integration) · [Semver investigation](security-remediation/2026-12-16-semver.md)

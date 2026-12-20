@@ -2,6 +2,8 @@
 
 [Migration roadmap](web-migration.md) · [Phase 4 evidence](web-phase-4-validation.md) · [Product requirements](../TMC_REQUIREMENTS.md)
 
+This records the original approval proposal. The owner approved provider-free and mock-only implementation, security and performance evaluation, and a caching feasibility assessment. The merged acceptance record and the next phase's separate approval gate are documented below. [Phase 5 closeout](web-phase-5-validation.md#merged-branch-verification) · [Phase 6 readiness](web-phase-6-readiness.md)
+
 ## Entry criteria
 
 Phase 5 requires explicit owner approval. Start from the verified Phase 4 integration at `cea806ab17cc48b9346258b68a786db40cf27b17` on `web-migration`. This is an opt-in Chromium workbench with local projects, scientific execution and ephemeral observation. Ordinary editing, lessons, ZIPs, Python, figures and traces must remain usable without sign-in, a model or an upload. Keep the desktop interpreter, terminals, Git and v1 lesson format. Reuse matching evidence and retest any intervening executable, dependency or host changes. [Merged Phase 4 evidence](web-phase-4-validation.md#merged-branch-verification)
