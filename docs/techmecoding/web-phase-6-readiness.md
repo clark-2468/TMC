@@ -4,11 +4,11 @@
 
 ## Entry gate
 
-Use the verified Phase 5 integration at `9d7b95b83468f2008048c4fc496991fb246f50f7`, tree `36e4bea069e441955c60862988886d5808dbb546`, as the candidate baseline. Phase 6 implementation requires the owner’s explicit approval. Recheck target drift and package provenance at that point. [Phase 5 merged evidence](web-phase-5-validation.md#merged-branch-verification) Keep the normal web product provider-free by default. Optional mock tutoring and generation require an explicit trusted host setting. Preserve the v1 lessons, local projects, selected-profile data and trace isolation, the signed-off desktop behaviours and the independent semver remediation work.
+The owner approved Phase 6 deployment preparation after Phase 5 closeout. The starting revision is the #39 documentation squash `823af6ca806d29c760e548b902832f3999c7b7c0`, tree `9753911a381d29dfe68a062078eea2776f0c96c4`. Its sole parent is the verified Phase 5 implementation at `9d7b95b83468f2008048c4fc496991fb246f50f7`, tree `36e4bea069e441955c60862988886d5808dbb546`. Recheck target drift and package provenance as each review advances. Keep the normal web product provider-free by default. Optional mock tutoring and generation require an explicit trusted host setting. Preserve the v1 lessons, local projects, selected-profile data and trace isolation, the signed-off desktop behaviours and the independent semver investigation. [Phase 5 merged evidence](web-phase-5-validation.md#merged-branch-verification)
 
 ## Recommended architecture
 
-Build one reviewable, reproducible static application artefact and one disjoint runner artefact from the same verified Git tree. Stage them locally with a version manifest binding the build, app and runner allow-list origins, CSP bootstrap hashes, Pyodide files, wheels, licence records and each artefact's decoded size and digest. Run both sites with production-equivalent HTTPS and headers in an isolated test fixture. Keep the existing explicit application-side configuration and fail closed on unavailable or mismatched runtime. Use content-addressed paths and ordinary HTTP caching for immutable assets. Select origin names and host-specific tooling only after the owner reviews and approves them.
+Build one reviewable, reproducible static application artefact and one disjoint runner artefact from the same verified Git tree. Stage them locally with a version manifest binding the build, app and runner allow-list origins, CSP bootstrap hashes, Pyodide files, wheels, licence records and each artefact's decoded size and digest. Run both sites with production-equivalent HTTPS and headers in an isolated test fixture. Keep the existing explicit application-side configuration and fail closed on unavailable or mismatched runtime. Use content-addressed paths and ordinary HTTP caching for immutable assets. Select live origin names and activate hosting only after separate owner approval. [Hosting feasibility](web-phase-6-hosting.md)
 
 The application serves the workbench and verified package bytes. The runner site serves the sandbox bootstrap and its fixed response policy. Keep credentials, cookies and project handles confined to their authorised origin and context. A release manifest and its previous verified version provide the rollback unit. The manifest contains build metadata and paths only. Authorise any external site or release separately. The proposed rehearsal uses synthetic fixtures, local HTTPS, the isolated runner and the existing optional mocks. Live AI, accounts, shared credentials, external hosts, paid services and service workers each require a separate approval.
 
@@ -16,11 +16,12 @@ The application serves the workbench and verified package bytes. The runner site
 
 | Stage | Acceptance |
 | --- | --- |
-| 6A · Freeze the release candidate | Record commit, tree, toolchain, all lockfiles and provenance. Build the static workbench and runner and verify the manifest and hashes. Every individual artefact fits in 25 MiB, including the full runtime wheel. Confirm extension and package distribution rights and notice placement. Document any unavoidable build variance. |
-| 6B · Rehearse local two-origin hosting | Serve the exact artefacts using production-equivalent HTTPS, MIME, cross-origin isolation, CSP, Trusted Types and cache headers. Test first load, disallowed and unavailable runtime configuration, policy mismatch, stale assets and digest mismatch. Use narrowly scoped exact-origin responses. Verify the runner’s deny-by-default network policy and credential-free isolation. |
-| 6C · Validate support and release risks | Exercise five lessons and their authored frames, progress recovery, ZIP import/export, Python and scientific libraries, recording/playback, reduced-motion and keyboard flows, consent and draft boundaries. Add evidence on targeted browsers, real mobile hardware, constrained memory and assistive technology. Run an approved fresh desktop smoke build. Record unsupported paths explicitly. |
-| 6D · Rehearse rollback | Stage two compatible, verified manifests and exercise interrupted updates, corruption, old tabs and failed runner startup. Roll both roots back together. Confirm local projects, drafts and export survive artefact changes. Report recovery times, limits, and steps the owner can verify. |
-| 6E · Prepare a release decision | Record GitHub status, dependency triage and residual risks, environment support and open matrix rows, accessibility, performance, offline feasibility and an operator checklist. Obtain each separate approval before host spending, public deployment, signed distribution or integration into main. |
+| 6A · Assess hosting feasibility | Compare capacity, cost, HTTPS, site separation, security headers, caching and rollback. Select a candidate and document what requires local or hosted verification. |
+| 6B · Prepare the production build | Record commit, tree, toolchain, lockfiles and provenance. Build both static roots and verify manifest hashes, licence notices and the 25 MiB individual asset ceiling. Identify unavoidable build variance and scope desktop evidence. |
+| 6C · Rehearse secure local hosting | Serve the exact artefacts over local two-site HTTPS using production-equivalent MIME, isolation, CSP, Trusted Types and cache headers. Test the unconfigured path, policy and integrity failures, cancellation, worker disposal and project isolation. |
+| 6D · Automate build validation and rehearse rollback | Build and validate without publication. Bind artefacts to a release version. Rehearse interrupted updates and paired rollback with verified assets and retained project data. |
+| 6E · Expand compatibility, accessibility and performance evidence | Exercise the lessons, project and scientific workflows, runtime recording and mock AI boundaries. Test additional browser engines, keyboard and assistive technology where available. Distinguish emulation, real devices and scenarios with sufficient timing samples. |
+| 6F · Validate the integrated candidate | Review actual merged trees and run combined product, security, dependency and operational checks. Record residual risks and prepare the release review and Phase 7 readiness assessment. |
 
 ## Security and resource prerequisites
 
@@ -45,8 +46,8 @@ Stop the rehearsal and retain the previous verified artefacts if the staged mani
 ## Decisions for the owner
 
 1. Confirm required browser and device support for the first release, including screen readers and constrained devices.
-2. Approve the local rehearsal topology and whether to evaluate a named static host. Review projected costs, domain ownership, privacy and retention before any host setup that requires credentials or expenditure.
+2. Review projected costs, domain ownership, privacy and retention before separately approving any hosting setup, public availability or expenditure.
 3. Set performance and reliability budgets from the baseline. Decide which unresolved compatibility or dependency findings block a release.
 4. Consider service-worker or offline experiments, data retention and live AI as separate decisions. Keep public deployment, desktop release changes and a main merge gated.
 
-Phase 6 implementation awaits owner approval.
+Public deployment and Phase 7 implementation each require explicit owner approval.

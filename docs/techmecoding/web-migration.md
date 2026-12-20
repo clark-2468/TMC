@@ -1,6 +1,6 @@
 # TechMeCoding web migration
 
-**Phase 5 integrated · Phase 6 implementation awaits owner approval** | [Security evidence](web-python-security.md) · [Dependency triage](web-dependencies.md) · [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
+**Phase 5 complete · Phase 6 deployment preparation approved** | [Security evidence](web-python-security.md) · [Dependency triage](web-dependencies.md) · [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
 
 The goal is to take a beginner from a prediction to a real, editable, multi-file Python project in a browser. Ordinary editing, execution, tracing and data analysis must work without local installation, an account, AI or uploading the project. Preserve desktop releases and real-tool instruction throughout. This document distinguishes the current baseline from proposals that need experiments and approval.
 
@@ -9,6 +9,8 @@ The goal is to take a beginner from a prediction to a real, editable, multi-file
 The owner manually integrated Phase 5 through #38 at `9d7b95b83468f2008048c4fc496991fb246f50f7`. Each squash matches the reviewed tree and incremental patch. The default browser workbench remains provider-free. A trusted host can opt into local mock tutoring and lesson generation with explicit consent. Lessons, projects, scientific execution and transient recordings use the established Phase 4 controls. [Phase 5 closeout evidence](web-phase-5-validation.md#merged-branch-verification) · [Phase 6 readiness](web-phase-6-readiness.md)
 
 The earlier integration records cover local projects and recovery, the scientific asset inventory, and lesson and project recording on Linux Chromium. [Phase 3 checkpoint](web-phase-3-validation.md#merged-branch-verification) · [Phase 4 merged validation](web-phase-4-validation.md#merged-branch-verification)
+
+Phase 6 starts from the exact reviewed documentation tree `9753911a381d29dfe68a062078eea2776f0c96c4` at the owner’s #39 squash `823af6ca806d29c760e548b902832f3999c7b7c0`. All four implementation squashes passed their post-merge CodeQL workflows. Deployment preparation is approved within the existing manual merge and release gates. [Phase 6 hosting feasibility](web-phase-6-hosting.md) · [Phase 5 final implementation scan](https://github.com/clark-2468/TMC/actions/runs/50638512321)
 
 ## Starting point
 
