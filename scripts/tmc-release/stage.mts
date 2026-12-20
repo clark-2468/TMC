@@ -159,6 +159,7 @@ await record('app/start.js', `globalThis._VSCODE_FILE_ROOT = new URL('/out/', lo
 const { create } = await import('/${main}');
 create(document.body, {
 	productConfiguration: { enableTelemetry: false, enableExperiments: false },
+	configurationDefaults: { 'chat.disableAIFeatures': true },
 	...${JSON.stringify(hostOptions)},
 });
 `);
