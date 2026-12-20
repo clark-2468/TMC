@@ -335,19 +335,28 @@ try {
 			if (mockAI) {
 				await page.goto(url);
 				await page.locator('.monaco-workbench').waitFor();
-				const { checkLocalTutor } = await import('./tmc-ai/workbench.mts');
+				const { checkLocalTutor, checkLocalGeneration } = await import('./tmc-ai/workbench.mts');
 				await checkLocalTutor(page, importInstructions);
+				await checkLocalGeneration(page);
 			} else if (runtime) {
 				const { checkPython } = await import('./tmc-python/workbench.mts');
 				await checkPython(page, url, (sources ? '/static/sources/' : '/static/build/') + entry, importInstructions, runtime, audit);
 			} else {
 				await page.goto(url);
 				await page.locator('.monaco-workbench').waitFor();
+				if (audit) {
+					await page.evaluate(async entry => {
+						const { commands } = await import(entry);
+						await commands.executeCommand('techMeCoding.generateLesson');
+					}, (sources ? '/static/sources/' : '/static/build/') + entry);
+					await expect(page.locator('.quick-input-widget:visible')).toHaveCount(0);
+					await expect(page.locator('.monaco-editor[data-uri^="untitled:"]:visible')).toHaveCount(0);
+				}
 				await checkLessons(page);
 				await checkProject(page);
-			const lesson = page.locator('.tmc-lesson:visible');
-			await expect(lesson.getByRole('button', { name: 'Run', exact: true })).toHaveCount(0);
-			await expect(lesson.getByRole('button', { name: 'Record Execution', exact: true })).toHaveCount(0);
+				const lesson = page.locator('.tmc-lesson:visible');
+				await expect(lesson.getByRole('button', { name: 'Run', exact: true })).toHaveCount(0);
+				await expect(lesson.getByRole('button', { name: 'Record Execution', exact: true })).toHaveCount(0);
 				await checkFiles(page, newPage);
 			}
 			expect(errors).toEqual([]);

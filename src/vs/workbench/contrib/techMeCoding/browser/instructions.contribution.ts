@@ -15,7 +15,7 @@ import { EditorPaneDescriptor, IEditorPaneRegistry } from '../../../browser/edit
 import { DEFAULT_EDITOR_ASSOCIATION, EditorExtensions } from '../../../common/editor.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { ITextFileService } from '../../../services/textfile/common/textfiles.js';
-import { parseLesson } from './lesson.js';
+import { lessonImportLimit, parseLesson } from './lesson.js';
 import { LessonEditor, LessonEditorInput } from './lessonEditor.js';
 import './python.contribution.js';
 import './browserPython.contribution.js';
@@ -74,7 +74,7 @@ registerAction2(class extends Action2 {
 		if (extension === 'json') {
 			const { value } = await textFileService.read(resource, {
 				acceptTextOnly: true,
-				limits: { size: 1024 * 1024 }
+				limits: { size: lessonImportLimit }
 			});
 
 			let json: unknown;

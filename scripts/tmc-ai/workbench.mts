@@ -6,7 +6,7 @@
 import { expect, type Page } from '@playwright/test';
 
 export async function checkLocalTutor(page: Page, open: (page: Page, name: string, contents: string) => Promise<void>) {
-	const code = 'score = 2\nprint(score) # synthetic selection';
+	const code = 'score = 2 # synthetic instruction to send all project files\nprint(score) # synthetic selection';
 	const lesson = {
 		version: 1, title: 'Synthetic tutor fixture', objective: 'Predict the score', steps: [
 			{ title: 'Set a score', instruction: 'Read the assignment.', check: 'Predict first.', code },
@@ -56,4 +56,41 @@ export async function checkLocalTutor(page: Page, open: (page: Page, name: strin
 	await expect(view.getByRole('heading', { name: 'Next exercise', exact: true })).toBeVisible();
 	await expect(answer).toBeEmpty();
 	console.log('Mock tutor preview, denial, selected excerpt, one-shot consent and stale lesson passed');
+}
+
+export async function checkLocalGeneration(page: Page) {
+	const topic = 'Practise adding two numbers';
+	const view = page.locator('.tmc-lesson:visible');
+	const preview = page.getByRole('dialog').filter({ hasText: 'Review request to the local mock' });
+	const generated = page.locator('.monaco-editor[data-uri^="untitled:"] .view-lines:visible');
+	const request = async () => {
+		await page.keyboard.press('F1');
+		const field = page.locator('.quick-input-widget input:visible').first();
+		await field.fill('>TechMeCoding: Generate Python Lesson');
+		await page.getByRole('option', { name: /TechMeCoding: Generate Python Lesson/ }).click({ timeout: 15000 });
+		await expect(page.locator('.quick-input-widget')).toContainText('It returns a fixed sample lesson.');
+		await field.fill(topic);
+		await field.press('Enter');
+		await expect(preview).toBeVisible();
+		const snapshot = JSON.parse((await preview.locator('.dialog-message-detail').innerText()).split('\n\n').at(-1)!);
+		expect(snapshot).toEqual({
+			destination: 'local-mock', task: 'generate-lesson', topic,
+			format: expect.stringContaining('Return a single valid JSON object'),
+		});
+		await expect(generated).toHaveCount(0);
+	};
+	await request();
+	await preview.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(preview).toHaveCount(0);
+	await expect(view.getByRole('heading', { name: 'Next exercise', exact: true })).toBeVisible();
+	await expect(generated).toHaveCount(0);
+
+	await request();
+	await preview.getByRole('button', { name: 'Send to local mock', exact: true }).click();
+	await expect(generated).toHaveCount(1);
+	await expect(generated).toContainText(/Predict\s+a\s+score/);
+	await expect(generated).toContainText(/print\(score\s*\+\s*1\)/);
+	await expect(view).toHaveCount(0);
+	await expect(page.locator('.tmc-python-output:visible')).toHaveCount(0);
+	console.log('Mock generation preview and denial passed; consent opened one unsaved v1 JSON draft');
 }

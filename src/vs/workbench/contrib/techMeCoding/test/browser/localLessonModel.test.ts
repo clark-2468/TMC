@@ -8,7 +8,8 @@ import { DeferredPromise } from '../../../../../base/common/async.js';
 import { CancellationToken, CancellationTokenSource } from '../../../../../base/common/cancellation.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import type { ILanguageModelChatResponse } from '../../../chat/common/languageModels.js';
-import { lessonSelectionLimit, prepareTutorRequest, requestLocalLessonText, tutorReplyLimit } from '../../browser/localLessonModel.js';
+import { lessonImportLimit, parseLesson } from '../../browser/lesson.js';
+import { lessonSelectionLimit, prepareGenerationRequest, prepareTutorRequest, requestLocalLessonText, tutorReplyLimit, validateGeneratedLesson } from '../../browser/localLessonModel.js';
 
 suite('TMC local lesson model', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
@@ -111,5 +112,38 @@ suite('TMC local lesson model', () => {
 			send: () => timedOut.p,
 		}, CancellationToken.None), undefined);
 		await timedOut.complete(reply('late'));
+	});
+
+	test('previews the topic and fixed format without lesson, file or execution context', () => {
+		const prepared = prepareGenerationRequest(' Variables ', 'Fixed v1 format')!;
+		assert.deepStrictEqual(JSON.parse(prepared.payload), {
+			destination: 'local-mock', task: 'generate-lesson', topic: 'Variables', format: 'Fixed v1 format',
+		});
+		assert.strictEqual(prepareGenerationRequest(' ', 'Fixed v1 format'), undefined);
+		assert.strictEqual(prepareGenerationRequest('a'.repeat(1001), 'Fixed v1 format'), undefined);
+		assert.strictEqual(prepareGenerationRequest('Variables', 'a'.repeat(16384)), undefined);
+	});
+
+	test('validates complete v1 drafts and preserves instruction text in JSON', () => {
+		const step = { title: 'One step', instruction: '<i>Example</i> [read](https://example.invalid)', check: 'Read it.' };
+		const lesson = { version: 1, title: 'Sample', objective: 'Read text', steps: [step] };
+		const json = JSON.stringify(lesson);
+		assert.deepStrictEqual(JSON.parse(validateGeneratedLesson(json)!), lesson);
+		assert.strictEqual(validateGeneratedLesson(json.slice(0, -1)), undefined);
+		assert.strictEqual(validateGeneratedLesson(JSON.stringify({ ...lesson, version: 2 })), undefined);
+		assert.strictEqual(validateGeneratedLesson(JSON.stringify({ ...lesson, projectFiles: [] })), undefined);
+		assert.strictEqual(validateGeneratedLesson(JSON.stringify({ ...lesson, steps: [{ ...step, code: 42 }] })), undefined);
+		assert.strictEqual(validateGeneratedLesson(' '.repeat(lessonImportLimit) + json), undefined);
+		assert.strictEqual(validateGeneratedLesson(' '.repeat(lessonImportLimit - json.length) + json.replace('Sample', '🦉🦉🦉')), undefined);
+	});
+
+	test('rejects generated animation frames while ordinary v1 import accepts them', () => {
+		const step = { title: 'One step', instruction: 'Read the assignment.', check: 'Predict the value.', code: 'score = 2' };
+		const frame = { line: 1, caption: 'Assign two', variables: [{ name: 'score', value: '2' }] };
+		const lesson = { version: 1, title: 'Sample', objective: 'Use a variable', steps: [
+			{ ...step, animation: { kind: 'variables', frames: [frame, frame] } },
+		] };
+		assert.ok(parseLesson(lesson).valid);
+		assert.strictEqual(validateGeneratedLesson(JSON.stringify(lesson)), undefined);
 	});
 });
