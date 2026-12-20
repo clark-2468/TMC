@@ -216,7 +216,7 @@ async function assertEphemeralOutput(page: Page, marker: string): Promise<void> 
 	console.log('Synthetic recording output stayed out of IndexedDB and Web Storage');
 }
 
-async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
+export async function checkProjects(page: Page, entry: string, wheels: Set<string>) {
 	await page.evaluate(async entry => {
 		const { commands } = await import(entry);
 		await commands.executeCommand('workbench.view.explorer');
