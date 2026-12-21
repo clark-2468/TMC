@@ -187,3 +187,15 @@ node scripts/tmc-release/test.mts ../tmc-candidate ../tmc-local-tls/local.crt ..
 ```
 
 Stage a separate candidate without the runner argument to check the unconfigured path. The test imports synthetic lessons, checks the secure context and headers, and exercises the existing project and scientific library scenarios when the runner is enabled. [Browser security boundaries](web-python-security.md#phase-6-local-https-rehearsal)
+
+## Phase 6D build validation and rollback
+
+The build-only workflow validates frozen inputs, client and release-tool types, targeted lint, build regressions, and production dependency audits. It builds and stages both static roots on the runner, tests the actual package over loopback HTTPS, and writes a candidate archive to the job's temporary directory. Registry audit results include the severity counts for each graph. Missing registry evidence and critical findings fail the check. Other findings remain subject to dependency review before release. [Workflow](../../.github/workflows/tmc-web-candidate.yml) · [Dependency review](web-dependencies.md)
+
+Generate and verify the archive privately. The command inventories the staged roots against `release.json` before packing sorted paths with normalised timestamps. It creates a new archive and prints its SHA-256 digest. Retain the verified candidate and manifest together with the matching Git revision and tree. The digest is a verification value for an independently retained manifest. Signing and distribution require separate approval.
+
+```sh
+node scripts/tmc-release/archive.mts ../tmc-candidate ../tmc-candidate.tar.gz
+```
+
+Keep the last verified application and runner pair available. Restore both roots and their recorded response headers together. Preserve the original application origin for access to browser projects. Verify the old manifest, restart the local HTTPS fixture for that pair, reopen a synthetic project and export its files for byte comparison. Re-enable Python only after confirming the runner and runtime asset checks. The loopback rehearsal switched from the configured package to its verified unconfigured variant and back, reopened the project at the same origin, and recovered the original file bytes. Coordinate hosted rollbacks separately because the two proposed static projects have independent deployment histories. [Paired rollback procedure](web-phase-6-hosting.md#rollback-and-recovery)

@@ -1,0 +1,97 @@
+name: TMC web build validation
+
+on:
+  pull_request:
+    branches: [web-migration]
+    paths:
+      - '.github/workflows/tmc-web-candidate.yml'
+      - '.github/actions/setup-pnpm/**'
+      - '.nvmrc'
+      - 'gulpfile.mjs'
+      - 'product.json'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'remote/**'
+      - 'build/**'
+      - 'extensions/**'
+      - 'scripts/tmc-release/**'
+      - 'scripts/tmc-python/**'
+      - 'src/**'
+      - 'resources/server/**'
+      - 'LICENSE.txt'
+      - 'ThirdPartyNotices.txt'
+      - 'docs/techmecoding/web-scientific-python.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      PNPM_CONFIG_FROZEN_LOCKFILE: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-pnpm
+      - name: Install frozen build inputs
+        run: |
+          pnpm --dir build install --frozen-lockfile
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm --dir remote --filter ./web install --frozen-lockfile --ignore-scripts
+          pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Check types, lint and build regressions
+        run: |
+          pnpm run typecheck-client
+          pnpm exec tsc --noEmit --skipLibCheck --strict --target es2023 --module nodenext --allowImportingTsExtensions --types node scripts/tmc-release/*.mts
+          pnpm run oxlint scripts/tmc-release scripts/tmc-python/workbench.mts
+          pnpm --dir build test
+      - name: Audit production dependency graphs
+        run: |
+          audit="${RUNNER_TEMP}/tmc-audit.json"
+          for workspace in . build remote; do
+            pnpm --dir "$workspace" audit --prod --json > "$audit" || true
+            node --input-type=module - "$audit" "$workspace" <<'JS'
+          import { readFileSync } from 'node:fs';
+          const [, , file, workspace] = process.argv;
+          const counts = JSON.parse(readFileSync(file, 'utf8')).metadata?.vulnerabilities;
+          if (!counts || !Number.isSafeInteger(counts.critical)) {
+            throw new Error(`Missing registry audit metadata for ${workspace}`);
+          }
+          console.log(workspace, JSON.stringify(counts));
+          if (counts.critical !== 0) {
+            throw new Error(`Critical dependency findings in ${workspace}`);
+          }
+          JS
+          done
+      - name: Build minified workbench
+        env:
+          GOMAXPROCS: '2'
+          GOMEMLIMIT: '3000MiB'
+          NODE_OPTIONS: --max-old-space-size=4608
+        run: pnpm run gulp vscode-web-min
+      - name: Stage and verify the static sites
+        run: |
+          node scripts/tmc-release/stage.mts "$RUNNER_TEMP/tmc-candidate" https://tmc-app.test:3443 https://tmc-runner.test:3443
+          node scripts/tmc-release/verify.mts "$RUNNER_TEMP/tmc-candidate"
+      - name: Rehearse HTTPS and runtime boundaries
+        run: |
+          umask 077
+          openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
+            -subj /CN=tmc-app.test -addext subjectAltName=DNS:tmc-app.test,DNS:tmc-runner.test \
+            -keyout "$RUNNER_TEMP/tmc-loopback.key" -out "$RUNNER_TEMP/tmc-loopback.crt"
+          node scripts/tmc-release/test.mts "$RUNNER_TEMP/tmc-candidate" "$RUNNER_TEMP/tmc-loopback.crt" "$RUNNER_TEMP/tmc-loopback.key"
+      - name: Generate a private candidate archive
+        run: node scripts/tmc-release/archive.mts "$RUNNER_TEMP/tmc-candidate" "$RUNNER_TEMP/tmc-web-${GITHUB_SHA}.tar.gz"
