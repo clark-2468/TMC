@@ -107,17 +107,28 @@ try {
 				await name.fill('Quota fixture');
 				await name.press('Enter');
 			};
-			await mobileSession.send('Storage.overrideQuotaForOrigin', { origin: appOrigin, quotaSize: 1 });
+			// Exercise the save failure deterministically in this disposable browser context.
+			const restoreStorage = await page.evaluateHandle(() => {
+				const transaction = IDBDatabase.prototype.transaction;
+				IDBDatabase.prototype.transaction = function (...args: Parameters<IDBDatabase['transaction']>) {
+					if (this.name === 'tmc.projects' && args[1] === 'readwrite') {
+						throw new DOMException('Synthetic project quota failure', 'QuotaExceededError');
+					}
+					return transaction.apply(this, args);
+				};
+				return () => { IDBDatabase.prototype.transaction = transaction; };
+			});
 			try {
 				await save();
-				await expect(page.getByText(/Browser storage is full|Browser project unavailable/).first()).toBeVisible();
+				await expect(page.getByText('Browser storage is full. Keep this tab open and save your work elsewhere.', { exact: true })).toBeVisible();
 				await expect(lesson.getByRole('heading', { name: 'Review the result', exact: true })).toBeVisible();
 			} finally {
-				await mobileSession.send('Storage.overrideQuotaForOrigin', { origin: appOrigin });
+				await restoreStorage.evaluate(restore => restore());
+				await restoreStorage.dispose();
 			}
 			await save();
 			await expect(lesson.getByText('Saved in this browser · Quota fixture', { exact: true })).toBeVisible();
-			console.log('The lesson stayed open during simulated quota exhaustion and saved after removing the quota override');
+			console.log('The lesson stayed open during a simulated IndexedDB quota error and saved after storage recovered');
 		}
 		const run = lesson.getByRole('button', { name: 'Run', exact: true });
 		if (runnerOrigin) {
