@@ -4,6 +4,14 @@
 
 **Decision 04 approved for gated hosts only.** The initial synthetic experiment at `8d8fa658c65` preceded workbench integration. Evidence is limited to Linux Chromium 156.0.8078.79. There is no deployed origin, user content, server execution, account or shared secret. Recheck containment before widening the audience, adding packages or connecting persistence.
 
+## Phase 6 local HTTPS rehearsal
+
+Serve the verified `app/` and `runner/` roots on separate registrable sites. The rehearsal uses two `.test` hostnames and a loopback listener. It checks the package against its private manifest before binding, serves listed assets through `GET` and `HEAD`, and consumes `_headers` as server configuration. Ensure the exact same-origin requests and absence of redirects on the final host before any release. [Static hosting feasibility](web-phase-6-hosting.md)
+
+The workbench uses COOP `same-origin`, COEP `require-corp`, and an application CSP that only permits same-origin fetches and the configured runner frame. Trusted Types enforcement applies to the workbench entry documents. The existing extension-host document keeps its separate hash-pinned bootstrap and same-origin worker policy. The opaque Python runner keeps its original Trusted Types policy, script hash, `connect-src 'none'`, exact application `frame-ancestors` and isolated worker lifecycle. The test Chromium session pins the local certificate's public key. TLS verification elsewhere retains its normal configuration.
+
+The rehearsal covers an unconfigured shell, rejection of a synthetic runtime digest mismatch before starting Python, and reset and retry with the verified assets. Cancellation and the existing 60-second execution deadline each dispose of the sandbox iframe. Its request audit allows only the two exact local origins and checks for unexpected sockets and service workers. These checks apply to the local package and selected browser. A provider must separately demonstrate actual header, HTTPS, MIME, cache and redirect behaviour. [Local reproduction](web-build.md#phase-6c-two-site-https-rehearsal)
+
 ## Integrated scope through Phase 5
 
 The Phase 5 squash chain preserves the Phase 4 runner, dependency inputs, storage and execution controls. Packaged Chromium audits on the merged source cover default, configured isolated Python and opt-in mock modes. They observe only fixture traffic on approved loopback origins and check for unexpected outbound requests, sockets or service workers. The configured audit verifies sampled synthetic recording output stayed out of IndexedDB and Web Storage. These results apply to the tested origins, browser and fixtures. [Phase 5 closeout](web-phase-5-validation.md#merged-branch-verification)

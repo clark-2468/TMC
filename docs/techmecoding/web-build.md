@@ -173,3 +173,17 @@ Use the verified cache instructions above for build-time Pyodide and wheel input
 For local review, `TMC_WORKBENCH_REVISION` can identify an existing verified workbench build by its full commit. The stage checks the embedded commit and build date and refuses reuse if tracked workbench inputs differ. Only the release tools and this build guide may differ between the workbench and staging commits. The manifest records both commits and trees. Fresh release builds use the same revision for both.
 
 The staged notice directory includes the upstream core runtime licences. The wheel inventory identifies the embedded package notices. [Pyodide 314.0.8 licence](https://github.com/pyodide/pyodide/blob/314.0.8/LICENSE) · [CPython 3.14.2 licence](https://github.com/python/cpython/blob/v3.14.2/LICENSE) · [Scientific package inventory](web-scientific-python.md#inventory)
+
+## Phase 6C two-site HTTPS rehearsal
+
+Use a disposable certificate for the two staged `.test` names. Keep the private test key away from both static roots. The test pins the certificate's exact public key fingerprint and maps the named sites to loopback within its Chromium process.
+
+```sh
+mkdir -p ../tmc-local-tls
+openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 2 \
+  -subj /CN=tmc-app.test -addext subjectAltName=DNS:tmc-app.test,DNS:tmc-runner.test \
+  -keyout ../tmc-local-tls/local.key -out ../tmc-local-tls/local.crt
+node scripts/tmc-release/test.mts ../tmc-candidate ../tmc-local-tls/local.crt ../tmc-local-tls/local.key
+```
+
+Stage a separate candidate without the runner argument to check the unconfigured path. The test imports synthetic lessons, checks the secure context and headers, and exercises the existing project and scientific library scenarios when the runner is enabled. [Browser security boundaries](web-python-security.md#phase-6-local-https-rehearsal)
