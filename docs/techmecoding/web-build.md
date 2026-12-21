@@ -156,3 +156,20 @@ node scripts/test-tmc-web.mts --measure-startup
 ```
 
 Set `TMC_CPYTHON` to the pinned 3.14.2 binary for the native trace comparison. The startup harness collects 20 fresh contexts and 20 paired reloads. Preserve the distinction between the local verification harness and the separately reviewed Phase 6 host and release artefacts. [Phase 6 rehearsal proposal](web-phase-6-readiness.md)
+## Phase 6B standalone candidate
+
+Use the Node version in `.nvmrc`, the pnpm version in `package.json` and frozen root, build and remote web dependencies. Start from a clean Git revision. Build the existing minified web workbench, then stage it with the verified Pyodide assets and a trusted host configuration. The third argument opts into the existing Python runner. Omit it to stage the provider-free application with Python disabled. Use separate registrable HTTPS sites and keep their choice stable across updates. The default application keeps all AI providers disabled.
+
+```sh
+pnpm run gulp vscode-web-min
+node scripts/tmc-release/stage.mts ../tmc-candidate https://tmc-app.test:3443 https://tmc-runner.test:3443
+node scripts/tmc-release/verify.mts ../tmc-candidate
+```
+
+The output contains `app/`, `runner/`, and `release.json`. Give each static site its matching root and preserve its `_headers` configuration. Keep the manifest and TLS test files outside both served roots. Preserve the installed extension layout. The stage excludes map files, dotfiles and top-level package-management metadata, checks the workbench commit and date, and fails on files at or above 25 MiB. Each manifest entry records a relative path, byte size and SHA-256 digest. The manifest itself needs an independent trusted copy for tamper verification.
+
+Use the verified cache instructions above for build-time Pyodide and wheel inputs. The stage checks pins before writing either root. The app and runner retain the existing offline execution boundary, and static asset requests remain on the application site. The workbench bundle keeps upstream extension and dependency notices. The Python wheels preserve their embedded licence files. Review distribution rights separately before publication.
+
+For local review, `TMC_WORKBENCH_REVISION` can identify an existing verified workbench build by its full commit. The stage checks the embedded commit and build date and refuses reuse if tracked workbench inputs differ. Only the release tools and this build guide may differ between the workbench and staging commits. The manifest records both commits and trees. Fresh release builds use the same revision for both.
+
+The staged notice directory includes the upstream core runtime licences. The wheel inventory identifies the embedded package notices. [Pyodide 314.0.8 licence](https://github.com/pyodide/pyodide/blob/314.0.8/LICENSE) · [CPython 3.14.2 licence](https://github.com/python/cpython/blob/v3.14.2/LICENSE) · [Scientific package inventory](web-scientific-python.md#inventory)
