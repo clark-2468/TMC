@@ -14,7 +14,7 @@ import { workerSource } from '../tmc-python/worker.mts';
 const repo = resolve(import.meta.dirname, '../..');
 const packageRoot = resolve(repo, '../vscode-web');
 const main = 'out/vs/workbench/workbench.web.main.internal.js';
-const extensionFrame = 'out/vs/workbench/services/extensions/worker/webWorkerExtensionHostIframe.html';
+const extensionFrame = 'vs/workbench/services/extensions/worker/webWorkerExtensionHostIframe.html';
 const assetCeiling = 25 * 1024 * 1024;
 
 function git(...args: string[]) {
@@ -71,12 +71,19 @@ const buildDate = await readFile(join(packageRoot, 'out/date'), 'utf8');
 if (new Date(buildDate).getTime() !== new Date(git('log', '-1', '--format=%cI', workbenchRevision)).getTime()) {
 	throw new Error('Packaged build date differs from the source commit');
 }
-const extensionDocument = await readFile(join(packageRoot, extensionFrame), 'utf8');
-const extensionScript = extensionDocument.match(/<script>([\s\S]+?)<\/script>/)?.[1];
-if (!extensionScript) {
-	throw new Error('Missing bundled extension host bootstrap');
+const [extensionSource, extensionOutput] = await Promise.all([
+	readFile(join(repo, 'src', extensionFrame), 'utf8'),
+	readFile(join(packageRoot, 'out', extensionFrame), 'utf8'),
+]);
+if (extensionSource.replace(/\r\n/g, '\n') !== extensionOutput.replace(/\r\n/g, '\n')) {
+	throw new Error('Bundled extension host document differs from the source');
 }
-const extensionHash = createHash('sha256').update(extensionScript.replace(/\r\n/g, '\n')).digest('base64');
+// Reuse the source document's CSP hash. The build copies this document verbatim.
+const extensionHashes = [...extensionSource.matchAll(/'sha256-([A-Za-z0-9+/]{43}=)'/g)];
+if (extensionHashes.length !== 1) {
+	throw new Error('Expected a single CSP hash in the extension host document');
+}
+const extensionHash = extensionHashes[0][1];
 const assets = await loadAssets(true);
 const sandbox = runnerDocument(app.origin, workerSource());
 
