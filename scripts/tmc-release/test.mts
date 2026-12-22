@@ -3,30 +3,31 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { createHash, X509Certificate } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { chromium, expect } from '@playwright/test';
+import { chromium, devices, expect } from '@playwright/test';
 import { checkProjects } from '../tmc-python/workbench.mts';
 import { rehearse } from './rehearse.mts';
 
-const [, , root, certificate, key, ...extra] = process.argv;
-if (!root || !certificate || !key || extra.length) {
-	throw new Error('Usage: node scripts/tmc-release/test.mts <release-directory> <local-certificate> <local-key>');
+const [, , root, certificate, key, mobileFlag, ...extra] = process.argv;
+const mobile = mobileFlag === '--mobile';
+if (!root || !certificate || !key || (mobileFlag && !mobile) || extra.length) {
+	throw new Error('Usage: node scripts/tmc-release/test.mts <release-directory> <local-certificate> <local-key> [--mobile]');
 }
-const cert = new X509Certificate(await readFile(certificate));
-const pin = createHash('sha256').update(cert.publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
-const { appOrigin, runnerOrigin, server } = await rehearse(resolve(root), certificate, key);
+const { appOrigin, runnerOrigin, chromiumArgs, server } = await rehearse(resolve(root), certificate, key);
 const sites = [appOrigin, runnerOrigin].filter((origin): origin is string => Boolean(origin));
-const hosts = sites.map(origin => `MAP ${new URL(origin).hostname} 127.0.0.1`);
 try {
 	const browser = await chromium.launch({
 		executablePath: process.env.TMC_CHROMIUM,
-		args: ['--no-proxy-server', `--host-resolver-rules=${hosts.join(', ')}, MAP * ~NOTFOUND`, `--ignore-certificate-errors-spki-list=${pin}`],
+		args: chromiumArgs,
 	});
 	try {
-		const context = await browser.newContext();
+		const context = await browser.newContext(mobile ? devices['Pixel 7'] : {});
 		const page = await context.newPage();
+		const mobileSession = mobile ? await context.newCDPSession(page) : undefined;
+		if (mobileSession) {
+			await mobileSession.send('Network.enable');
+			await mobileSession.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 1500000, uploadThroughput: 250000 });
+		}
 		const unexpected = new Set<string>();
 		const wheels = new Set<string>();
 		const errors: string[] = [];
@@ -57,7 +58,7 @@ try {
 				await route.abort();
 			}
 		});
-		const document = await page.goto(appOrigin);
+		const document = await page.goto(appOrigin, { timeout: 90000 });
 		expect(document?.status()).toBe(200);
 		expect(document?.headers()['cross-origin-opener-policy']).toBe('same-origin');
 		expect(document?.headers()['cross-origin-embedder-policy']).toBe('require-corp');
@@ -68,6 +69,8 @@ try {
 		await page.evaluate(async entry => {
 			const lesson = { version: 1, title: 'Local HTTPS lesson', objective: 'Calculate a number.', steps: [{
 				title: 'Calculate', instruction: 'Run the draft.', check: 'Check the number.', code: 'print(6 * 7)',
+			}, {
+				title: 'Review the result', instruction: 'Read the number.', check: 'Check the calculation.', code: 'print(42)',
 			}] };
 			const storage = await navigator.storage.getDirectory();
 			const file = await storage.getFileHandle('local-https.tmc.json', { create: true });
@@ -86,6 +89,47 @@ try {
 		}, entry);
 		const lesson = page.locator('.tmc-lesson:visible');
 		await expect(lesson.locator('h1')).toHaveText('Local HTTPS lesson');
+		if (mobileSession) {
+			const next = lesson.getByRole('button', { name: 'Next step', exact: true });
+			await next.focus();
+			await expect(next).toBeFocused();
+			await expect(next).toBeInViewport();
+			await page.keyboard.press('Enter');
+			await expect(lesson.getByRole('heading', { name: 'Review the result', exact: true })).toBeVisible();
+			await lesson.getByRole('button', { name: 'Previous step', exact: true }).press('Enter');
+			await expect(lesson.getByRole('heading', { name: 'Calculate', exact: true })).toBeVisible();
+			await next.tap();
+			await expect(lesson.getByRole('heading', { name: 'Review the result', exact: true })).toBeVisible();
+			console.log('Keyboard and touch navigation passed on Chromium Pixel 7 emulation at 80 ms latency and 12 Mbit/s download');
+			const save = async () => {
+				await lesson.getByRole('button', { name: 'Save Browser Project', exact: true }).tap();
+				const name = page.locator('.quick-input-widget input:visible').first();
+				await name.fill('Quota fixture');
+				await name.press('Enter');
+			};
+			// Exercise the save failure deterministically in this disposable browser context.
+			const restoreStorage = await page.evaluateHandle(() => {
+				const transaction = IDBDatabase.prototype.transaction;
+				IDBDatabase.prototype.transaction = function (...args: Parameters<IDBDatabase['transaction']>) {
+					if (this.name === 'tmc.projects' && args[1] === 'readwrite') {
+						throw new DOMException('Synthetic project quota failure', 'QuotaExceededError');
+					}
+					return transaction.apply(this, args);
+				};
+				return () => { IDBDatabase.prototype.transaction = transaction; };
+			});
+			try {
+				await save();
+				await expect(page.getByText('Browser storage is full. Keep this tab open and save your work elsewhere.', { exact: true })).toBeVisible();
+				await expect(lesson.getByRole('heading', { name: 'Review the result', exact: true })).toBeVisible();
+			} finally {
+				await restoreStorage.evaluate(restore => restore());
+				await restoreStorage.dispose();
+			}
+			await save();
+			await expect(lesson.getByText('Saved in this browser · Quota fixture', { exact: true })).toBeVisible();
+			console.log('The lesson stayed open during a simulated IndexedDB quota error and saved after storage recovered');
+		}
 		const run = lesson.getByRole('button', { name: 'Run', exact: true });
 		if (runnerOrigin) {
 			const status = lesson.getByRole('status', { name: 'Python runtime status', exact: true });

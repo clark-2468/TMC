@@ -20,6 +20,17 @@ The four manual merges ended at `cea806ab17cc48b9346258b68a786db40cf27b17`. Linu
 
 The owner integrated the provider-free baseline and opt-in local mocks through #38 at `9d7b95b83468f2008048c4fc496991fb246f50f7`. The verified configuration is Linux Chromium 156.0.8078.79 with local staged assets. All five lessons, seven scientific libraries, project and ZIP recovery, recording and the existing execution boundary remain covered. [Phase 5 closeout](web-phase-5-validation.md#merged-branch-verification)
 
+## Phase 6 local candidate
+
+| Environment | Evidence | Remaining validation |
+| --- | --- | --- |
+| Linux Chromium 156.0.8078.79 over loopback HTTPS | Five lessons, isolated Python, seven scientific libraries, project persistence, ZIP recovery, opt-in mock workflows and paired rollback | Final merged package and approved provider behaviour |
+| Chromium Pixel 7 emulation | Visible lesson navigation, focus, keyboard and touch activation, simulated slow link and recovery after an injected IndexedDB quota error | Physical device layout, native browser quotas and eviction, low-memory workloads and assistive technology |
+| Firefox and WebKit | Browser package downloads blocked by the workspace network policy | Browser startup, project compatibility and runtime capability checks |
+| Native Windows and macOS | Shared desktop source and build inputs are unchanged in the Phase 6 reviews | Fresh native build and smoke checks |
+
+[Phase 6 evidence](web-phase-6-validation.md)
+
 ## Learning and IDE requirements
 
 | Requirement | Status | Evidence or acceptance test |

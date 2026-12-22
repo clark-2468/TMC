@@ -17,6 +17,8 @@ on:
       - 'extensions/**'
       - 'scripts/tmc-release/**'
       - 'scripts/tmc-python/**'
+      - 'scripts/tmc-ai/**'
+      - 'scripts/test-tmc-web.mts'
       - 'src/**'
       - 'resources/server/**'
       - 'LICENSE.txt'
@@ -93,5 +95,16 @@ jobs:
             -subj /CN=tmc-app.test -addext subjectAltName=DNS:tmc-app.test,DNS:tmc-runner.test \
             -keyout "$RUNNER_TEMP/tmc-loopback.key" -out "$RUNNER_TEMP/tmc-loopback.crt"
           node scripts/tmc-release/test.mts "$RUNNER_TEMP/tmc-candidate" "$RUNNER_TEMP/tmc-loopback.crt" "$RUNNER_TEMP/tmc-loopback.key"
+      - name: Rehearse provider-free lessons, recovery and opt-in mocks
+        run: |
+          export TMC_PYODIDE="$RUNNER_TEMP/tmc-candidate/app/tmc-python/314.0.8"
+          export TMC_WHEELS="$TMC_PYODIDE"
+          export TMC_RELEASE_CERTIFICATE="$RUNNER_TEMP/tmc-loopback.crt"
+          export TMC_RELEASE_KEY="$RUNNER_TEMP/tmc-loopback.key"
+          node scripts/tmc-release/stage.mts "$RUNNER_TEMP/tmc-default" https://tmc-app.test:3443
+          TMC_RELEASE_DIR="$RUNNER_TEMP/tmc-default" node scripts/test-tmc-web.mts --audit-ai
+          node scripts/tmc-release/test.mts "$RUNNER_TEMP/tmc-default" "$TMC_RELEASE_CERTIFICATE" "$TMC_RELEASE_KEY" --mobile
+          node scripts/tmc-release/stage.mts "$RUNNER_TEMP/tmc-mock" https://tmc-app.test:3443 --mock-ai
+          TMC_RELEASE_DIR="$RUNNER_TEMP/tmc-mock" node scripts/test-tmc-web.mts --mock-ai
       - name: Generate a private candidate archive
         run: node scripts/tmc-release/archive.mts "$RUNNER_TEMP/tmc-candidate" "$RUNNER_TEMP/tmc-web-${GITHUB_SHA}.tar.gz"

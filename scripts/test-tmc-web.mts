@@ -10,6 +10,8 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import type { Lesson } from '../src/vs/workbench/contrib/techMeCoding/browser/lesson.js';
 import { chromium, expect, type Page } from '@playwright/test';
+import { measureWorkbenchStartup } from './tmc-release/measure-startup.mts';
+import { rehearse } from './tmc-release/rehearse.mts';
 
 // The test-web CLI selects sources or a download. Use its local static build adapter.
 const { default: createApp } = createRequire(import.meta.url)('@vscode/test-web/out/server/app.js');
@@ -21,51 +23,19 @@ const serve = process.argv.includes('--serve');
 const mockAI = process.argv.includes('--mock-ai');
 const audit = mockAI || process.argv.includes('--audit-ai');
 const measureStartup = process.argv.includes('--measure-startup');
+const releasePath = process.env.TMC_RELEASE_DIR;
 if (sources && serve) {
 	throw new Error('Manual serving is restricted to the packaged workbench');
 }
 if (measureStartup && (sources || serve || python || audit)) {
 	throw new Error('Measure startup on the default packaged workbench without routing or developer options');
 }
-const location = resolve(import.meta.dirname, sources ? '..' : '../../vscode-web');
-const entry = 'out/vs/workbench/workbench.web.main.internal.js';
-
-async function measureWorkbenchStartup(url: string) {
-	const browser = await chromium.launch({ executablePath: process.env.TMC_CHROMIUM });
-	try {
-		console.log('Chromium', browser.version());
-		for (let sample = 1; sample <= 20; sample++) {
-			const context = await browser.newContext();
-			try {
-				const page = await context.newPage();
-				for (const cache of ['fresh', 'reload']) {
-					const started = performance.now();
-					if (cache === 'fresh') {
-						await page.goto(url, { waitUntil: 'domcontentloaded' });
-					} else {
-						await page.reload({ waitUntil: 'domcontentloaded' });
-					}
-					await page.locator('.monaco-workbench').waitFor();
-					const shellMs = performance.now() - started;
-					const bytes = await page.evaluate(() => {
-						const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')] as PerformanceResourceTiming[];
-						return entries.filter(entry => new URL(entry.name).origin === window.location.origin)
-							.reduce((totals, entry) => ({
-								transfer: totals.transfer + entry.transferSize,
-								encoded: totals.encoded + entry.encodedBodySize,
-								decoded: totals.decoded + entry.decodedBodySize,
-							}), { transfer: 0, encoded: 0, decoded: 0 });
-					});
-					console.log('Workbench startup', JSON.stringify({ sample, cache, shellMs, ...bytes }));
-				}
-			} finally {
-				await context.close();
-			}
-		}
-	} finally {
-		await browser.close();
-	}
+if (releasePath && (sources || serve || python || measureStartup)) {
+	throw new Error('Use the dedicated release harnesses for Python and timing');
 }
+const location = releasePath ? resolve(releasePath, 'app') : resolve(import.meta.dirname, sources ? '..' : '../../vscode-web');
+const entry = 'out/vs/workbench/workbench.web.main.internal.js';
+const entryUrl = (releasePath ? '/' : sources ? '/static/sources/' : '/static/build/') + entry;
 
 /** Exercise the real import command with a browser file handle in a disposable profile. */
 async function importInstructions(page: Page, name: string, contents: string) {
@@ -87,7 +57,7 @@ async function importInstructions(page: Page, name: string, contents: string) {
 		} finally {
 			picker.showOpenFilePicker = original;
 		}
-	}, { name, contents, entry: (sources ? '/static/sources/' : '/static/build/') + entry });
+	}, { name, contents, entry: entryUrl });
 }
 
 /** Check the published lesson corpus against the rendered workbench. */
@@ -179,7 +149,7 @@ async function checkProject(page: Page) {
 	await page.evaluate(async entry => {
 		const { commands } = await import(entry);
 		void commands.executeCommand('techMeCoding.projects.open');
-	}, (sources ? '/static/sources/' : '/static/build/') + entry);
+	}, entryUrl);
 	await page.locator('.quick-input-widget').getByText('Saved lesson', { exact: true }).first().click();
 	await expect(status).toBeVisible();
 	await expect(draft).toContainText('café');
@@ -260,7 +230,7 @@ async function checkFiles(page: Page, freshPage: () => Promise<Page>) {
 	await page.evaluate(async entry => {
 		const { commands } = await import(entry);
 		await commands.executeCommand('workbench.view.explorer');
-	}, (sources ? '/static/sources/' : '/static/build/') + entry);
+	}, entryUrl);
 	await expect(button('second.py')).toBeVisible({ timeout: 20000 });
 	expect(await download('binary.bin')).toEqual(binary);
 	console.log('Explorer import, rename, CSV autosave, individual download, ZIP restore and reload passed');
@@ -274,7 +244,7 @@ async function checkFiles(page: Page, freshPage: () => Promise<Page>) {
 		await fresh.evaluate(async entry => {
 			const { commands } = await import(entry);
 			await commands.executeCommand('workbench.view.explorer');
-		}, (sources ? '/static/sources/' : '/static/build/') + entry);
+		}, entryUrl);
 		const panel = fresh.locator('.tmc-project-files:visible');
 		const chooser = fresh.waitForEvent('filechooser');
 		await panel.getByRole('button', { name: 'Restore ZIP' }).click();
@@ -291,9 +261,15 @@ async function checkFiles(page: Page, freshPage: () => Promise<Page>) {
 }
 
 await access(join(location, entry));
-const app = await createApp({ build: { type: sources ? 'sources' : 'static', location }, esm: true, coi: python });
+const cert = process.env.TMC_RELEASE_CERTIFICATE;
+const key = process.env.TMC_RELEASE_KEY;
+if (releasePath && (!cert || !key)) {
+	throw new Error('Set TMC_RELEASE_CERTIFICATE and TMC_RELEASE_KEY for HTTPS release tests');
+}
+const hosted = releasePath ? await rehearse(resolve(releasePath), cert!, key!) : undefined;
+const app = hosted ? undefined : await createApp({ build: { type: sources ? 'sources' : 'static', location }, esm: true, coi: python });
 const runtime = python ? { assets: await (await import('./tmc-python/assets.mts')).loadAssets(true), available: false, runnerOrigin: '' } : undefined;
-if (mockAI) {
+if (mockAI && app) {
 	app.middleware.unshift(async (context: { path: string; body: string }, next: () => Promise<void>) => {
 		await next();
 		if (context.path === '/') {
@@ -330,7 +306,7 @@ if (runtime) {
 		}
 	});
 }
-const server: Server = app.listen(0, '127.0.0.1');
+const server: Server = hosted?.server ?? app.listen(0, '127.0.0.1');
 try {
 	if (!server.listening) {
 		await once(server, 'listening');
@@ -339,14 +315,14 @@ try {
 	if (!address || typeof address === 'string') {
 		throw new Error('Expected a local TCP port');
 	}
-	const url = 'http://127.0.0.1:' + address.port;
+	const url = hosted?.appOrigin ?? 'http://127.0.0.1:' + address.port;
 	if (serve) {
 		console.log('Open', url, 'and press Ctrl+C here to stop.');
 		await once(process, 'SIGINT');
 	} else if (measureStartup) {
-		await measureWorkbenchStartup(url);
+		await measureWorkbenchStartup(url, { executablePath: process.env.TMC_CHROMIUM });
 	} else {
-		const browser = await chromium.launch({ executablePath: process.env.TMC_CHROMIUM });
+		const browser = await chromium.launch({ executablePath: process.env.TMC_CHROMIUM, args: hosted?.chromiumArgs });
 		try {
 			console.log('Chromium', browser.version());
 			const blocked = new Set<string>();
@@ -383,7 +359,7 @@ try {
 				await checkLocalGeneration(page);
 			} else if (runtime) {
 				const { checkPython } = await import('./tmc-python/workbench.mts');
-				await checkPython(page, url, (sources ? '/static/sources/' : '/static/build/') + entry, importInstructions, runtime, audit);
+				await checkPython(page, url, entryUrl, importInstructions, runtime, audit);
 			} else {
 				await page.goto(url);
 				await page.locator('.monaco-workbench').waitFor();
@@ -391,7 +367,7 @@ try {
 					await page.evaluate(async entry => {
 						const { commands } = await import(entry);
 						await commands.executeCommand('techMeCoding.generateLesson');
-					}, (sources ? '/static/sources/' : '/static/build/') + entry);
+					}, entryUrl);
 					await expect(page.locator('.quick-input-widget:visible')).toHaveCount(0);
 					await expect(page.locator('.monaco-editor[data-uri^="untitled:"]:visible')).toHaveCount(0);
 				}

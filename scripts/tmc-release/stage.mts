@@ -41,9 +41,14 @@ function headerFile(headers: Record<string, string>, path = '/*') {
 	return [path, ...lines, ''].join('\n');
 }
 
-const [, , outputPath, application, execution, ...extra] = process.argv;
+const args = process.argv.slice(2);
+const mockAI = args.at(-1) === '--mock-ai';
+if (mockAI) {
+	args.pop();
+}
+const [outputPath, application, execution, ...extra] = args;
 if (!outputPath || !application || extra.length) {
-	throw new Error('Usage: node scripts/tmc-release/stage.mts <new-output-directory> <app-https-origin> [runner-https-origin]');
+	throw new Error('Usage: node scripts/tmc-release/stage.mts <new-output-directory> <app-https-origin> [runner-https-origin] [--mock-ai]');
 }
 const app = exactOrigin(application);
 const runner = execution ? exactOrigin(execution) : undefined;
@@ -59,7 +64,14 @@ const workbenchRevision = process.env.TMC_WORKBENCH_REVISION ?? revision;
 if (!/^[0-9a-f]{40}$/.test(workbenchRevision) || git('rev-parse', `${workbenchRevision}^{commit}`) !== workbenchRevision) {
 	throw new Error('Expected a full workbench build commit');
 }
-if (workbenchRevision !== revision && git('diff', '--name-only', workbenchRevision, revision, '--', '.', ':(exclude)scripts/tmc-release/**', ':(exclude)docs/techmecoding/web-build.md')) {
+const stagingPaths = [
+	':(exclude)scripts/tmc-release/**',
+	':(exclude)scripts/test-tmc-web.mts',
+	':(exclude)scripts/tmc-python/workbench.mts',
+	':(exclude,glob)docs/techmecoding/web-*.md',
+	':(exclude).github/workflows/tmc-web-candidate.yml',
+];
+if (workbenchRevision !== revision && git('diff', '--name-only', workbenchRevision, revision, '--', '.', ...stagingPaths)) {
 	throw new Error('Workbench build inputs differ from the staging revision');
 }
 const product = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8')) as { version: string; type: string };
@@ -161,7 +173,10 @@ await record('app/index.html', `<!doctype html>
 </body>
 </html>
 `);
-const hostOptions = runner ? { tmcPython: { appOrigin: app.origin, runnerOrigin: runner.origin } } : {};
+const hostOptions = {
+	...(runner ? { tmcPython: { appOrigin: app.origin, runnerOrigin: runner.origin } } : {}),
+	...(mockAI ? { tmcLessonAI: 'mock' } : {}),
+};
 await record('app/start.js', `globalThis._VSCODE_FILE_ROOT = new URL('/out/', location.origin).href;
 const { create } = await import('/${main}');
 create(document.body, {
@@ -214,6 +229,7 @@ await writeFile(join(output, 'release.json'), JSON.stringify({
 	node: process.version,
 	lockfiles,
 	origins: { app: app.origin, runner: runner?.origin ?? null },
+	mockAI,
 	files,
 }, null, 2) + '\n', { flag: 'wx' });
 console.log(`Staged ${Object.keys(files).length} files for ${revision}`);
