@@ -217,3 +217,7 @@ node scripts/tmc-release/test.mts ../tmc-default ../tmc-local-tls/local.crt ../t
 TMC_RELEASE_DIR=../tmc-mock TMC_RELEASE_CERTIFICATE=../tmc-local-tls/local.crt \
   TMC_RELEASE_KEY=../tmc-local-tls/local.key node scripts/test-tmc-web.mts --mock-ai
 ```
+
+### Phase 6 integrated candidate
+
+Use the production recipe on the exact reviewed implementation squash before preparing a release. The closeout records the staged fixture modes, workbench and staging provenance, per-file verification, private archive reproducibility, Chromium results and any differences between the local and hosted environments. Keep archive bytes, TLS files and test profiles private. A local archive or a passing build-only check requires separate approval before promotion. [Merged Phase 6 evidence](web-phase-6-validation.md#merged-branch-verification) · [Phase 7 release gates](web-phase-7-readiness.md)

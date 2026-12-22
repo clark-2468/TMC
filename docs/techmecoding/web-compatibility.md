@@ -156,3 +156,14 @@ book.active["A1"] = 42
 book.save("book.xlsx")
 assert openpyxl.load_workbook("book.xlsx").active["A1"].value == 42
 ```
+
+## Phase 6 integrated candidate
+
+| Environment | Evidence | Release scope |
+| --- | --- | --- |
+| Linux Chromium on loopback HTTPS | Default lessons, project persistence and ZIP recovery, configured browser Python and recording, and consent-controlled mock AI. | Reproducible development evidence for the exact integrated tree. Confirm the intended hosting configuration before release. |
+| Chromium Pixel 7 emulation | Keyboard, touch, focus and recovery after an injected IndexedDB quota error under shaped network conditions. | Mobile fixture evidence. Physical devices, native storage pressure and real mobile performance require separate coverage. |
+| Firefox and WebKit | The Phase 6 workspace could not obtain the alternate engines through its permitted download routes. | Verify both engines before including them in the support matrix. |
+| Screen readers, Windows and macOS desktop, and low-memory devices | Support for these environments remains unverified. | Establish separate accessibility, device and desktop release evidence. |
+
+See the [merged branch verification](web-phase-6-validation.md#merged-branch-verification) and [Phase 7 readiness assessment](web-phase-7-readiness.md).
