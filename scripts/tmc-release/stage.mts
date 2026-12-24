@@ -153,6 +153,7 @@ for (const name of ['LICENSE.txt', 'ThirdPartyNotices.txt']) {
 }
 await record('app/PythonNotices.md', await readFile(join(repo, 'docs/techmecoding/web-scientific-python.md')));
 await mkdir(join(output, 'app/notices'));
+await record('app/notices/KaTeX.txt', await readFile(join(repo, 'node_modules/katex/LICENSE')));
 for (const name of ['Pyodide.txt', 'CPython.txt']) {
 	await record(`app/notices/${name}`, await readFile(join(import.meta.dirname, 'notices', name)));
 }
