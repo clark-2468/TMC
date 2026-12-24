@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { list } from 'tar';
+import { entriesSync } from 'tar';
 
 import { manifest } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonProtocol.ts';
 import { libraries, resolveWheels, wheels } from '../../src/vs/workbench/contrib/techMeCoding/browser/pythonPackages.ts';
@@ -39,13 +39,12 @@ async function patchedPillow(): Promise<Buffer> {
 	if (offset !== archive.length || createHash('sha256').update(archive).digest('hex') !== '99726b6c78e580d56dbec62a8cecbd9bbe7baae01b40d473ea77ffb3f7d462e3') {
 		throw new Error('Invalid recipe release');
 	}
-	const chunks: Buffer[] = [];
-	list({ sync: true, onReadEntry(entry) {
+	for (const entry of entriesSync(archive)) {
 		if (entry.type === 'File' && (entry.path === './' + wheels.pillow.file || entry.path === wheels.pillow.file) && entry.size === wheels.pillow.size) {
-			entry.on('data', chunk => chunks.push(Buffer.from(chunk)));
+			return Buffer.from(entry.bytes());
 		}
-	} }).end(archive);
-	return Buffer.concat(chunks);
+	}
+	throw new Error('Pinned Pillow wheel is missing from the recipe archive');
 }
 
 export async function loadAssets(scientific = false) {
@@ -61,14 +60,12 @@ export async function loadAssets(scientific = false) {
 			throw new Error('Unexpected Pyodide archive');
 		}
 		// Read only pinned regular files into memory. Never install or extract the package.
-		list({ sync: true, onReadEntry(entry) {
+		for (const entry of entriesSync(archive)) {
 			const name = entry.path.slice('package/'.length);
 			if (entry.type === 'File' && entry.path === 'package/' + name && Object.hasOwn(manifest, name)) {
-				const chunks: Buffer[] = [];
-				entry.on('data', chunk => chunks.push(chunk));
-				entry.on('end', () => files.set(name, Buffer.concat(chunks)));
+				files.set(name, Buffer.from(entry.bytes()));
 			}
-		} }).end(archive);
+		}
 	}
 	for (const [name, hash] of Object.entries(manifest)) {
 		const file = files.get(name);
