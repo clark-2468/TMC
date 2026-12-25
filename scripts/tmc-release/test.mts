@@ -52,8 +52,41 @@ try {
 				}
 			});
 			page.on('console', message => {
-				if (['warning', 'error'].includes(message.type())) {
+				if (['warning', 'error'].includes(message.type()) || message.text().startsWith('TMC sandbox lifecycle:')) {
 					console.log('Browser diagnostic:', message.text());
+				}
+			});
+		}
+		if (otherBrowser && runnerOrigin) {
+			const runnerUrl = `${runnerOrigin}/`;
+			// Observe only the loopback fixture's existing lifecycle messages.
+			await page.addInitScript(runnerUrl => {
+				if (window !== window.top) {
+					return;
+				}
+				window.addEventListener('message', event => {
+					if (event.origin !== 'null' || !['ready', 'failure', 'terminated'].includes(event.data)) {
+						return;
+					}
+					const fromRunner = Array.from(document.querySelectorAll('iframe')).some(frame =>
+						frame.src === runnerUrl && frame.contentWindow === event.source);
+					if (fromRunner) {
+						console.info('TMC sandbox lifecycle:', event.data);
+					}
+				});
+			}, runnerUrl);
+			page.on('framenavigated', frame => {
+				if (frame.url() === runnerUrl) {
+					console.log('TMC sandbox frame navigated');
+				}
+			});
+			page.on('worker', worker => {
+				if (new URL(worker.url()).protocol === 'blob:') {
+					void worker.evaluate(() => ({
+						opaque: self.origin === 'null',
+						isolated: self.crossOriginIsolated,
+						wasmSuspending: Object.hasOwn(WebAssembly, 'Suspending'),
+					})).then(state => console.log('Blob worker capabilities:', state), () => {});
 				}
 			});
 		}
