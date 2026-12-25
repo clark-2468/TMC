@@ -31,6 +31,14 @@ The owner integrated the provider-free baseline and opt-in local mocks through #
 
 [Phase 6 evidence](web-phase-6-validation.md)
 
+## Initial Phase 7 web release
+
+The owner approved a Chromium-only initial release on 25 December 2026. Qualify desktop Google Chrome and Microsoft Edge independently on the exact packaged candidate and record the tested browser versions and operating system before declaring support. Playwright Chromium evidence covers that tested build and configuration. It does not establish support for other Chromium distributions, platforms, mobile devices or browser versions.
+
+Firefox, Safari and other WebKit configurations are outside the initial execution support scope. Keep project import and ZIP recovery available and show the browser compatibility message before Python asset loading or sandbox startup. Recovery and fail-closed checks on Playwright Firefox and WebKit do not confer execution support, and Playwright WebKit does not establish Safari coverage. Full support for both engines is deferred.
+
+The previous WebKit 26.5 configuration exposed Trusted Types, isolation and WebAssembly suspension but failed between opaque frame worker creation and the first successful message-port reply. The minimal worker and pinned Pyodide both reproduced the empty asynchronous error without request interception. Chromium controls passed. The browser-internal cause remains undetermined. Keep the [diagnostic run](https://github.com/clark-2468/TMC/actions/runs/51812366326), [packaged result](https://github.com/clark-2468/TMC/actions/runs/51812366298) and standalone probe as historical evidence. The probe is manual only. The release tests require unsupported-browser messaging, zero Python asset or runner requests, and ZIP recovery on the tested fallback configurations. Configured Chromium keeps the integrity, isolation, cancellation, deadline and scientific requirements.
+
 ## Learning and IDE requirements
 
 | Requirement | Status | Evidence or acceptance test |
