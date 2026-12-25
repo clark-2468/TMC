@@ -24,7 +24,7 @@ for log in pillow_logs:
         archives[str(path.relative_to(work))] = sha256(path.read_bytes()).hexdigest()
 
 linked = {Path(name).name for name in archives}
-for library in ("webp", "tiff", "png", "jpeg", "z", "freetype"):
+for library in ("webp", "tiff", "jpeg", "z", "freetype"):
     assert any(re.fullmatch(rf"lib{library}(?:[-_][\w.-]+|\d+)?\.a", name) for name in linked), (
         library, sorted(linked)
     )
@@ -42,4 +42,10 @@ for root in [work / "recipes/packages" / name for name in ("Pillow", "libwebp", 
 for name in ("Pillow", "libwebp", "libtiff"):
     assert any(path.startswith(f"recipes/packages/{name}/") for path in notices), name
 
-print(json.dumps({"archives": archives, "notice_sources": notices}, sort_keys=True, indent=2))
+png_archives = sorted(name for name in linked if re.fullmatch(r"libpng(?:[-_][\w.-]+|\d+)?\.a", name))
+print(json.dumps({
+    "archives": archives,
+    "notice_sources": notices,
+    # The recipe prepares libpng, but Pillow can implement PNG using its own codec and zlib.
+    "libpng_archive_inputs": png_archives,
+}, sort_keys=True, indent=2))
