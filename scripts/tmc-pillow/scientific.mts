@@ -58,7 +58,7 @@ from sklearn.linear_model import LinearRegression
 import openpyxl
 import sympy
 
-assert sys.version_info[:3] == (3, 14, 2)
+assert sys.version_info[:3] == (3, 14, 2) and sys.platform == "emscripten"
 pixels = np.zeros((12, 12, 3), dtype=np.uint8)
 pixels[:, :, 0] = 180
 image = Image.fromarray(pixels)
@@ -71,6 +71,9 @@ for codec in ("PNG", "JPEG", "TIFF", "WEBP"):
         assert restored.format == codec and restored.size == image.size
         assert restored.resize((4, 4)).getpixel((1, 1))[0] >= 175
 assert features.version_module("webp") == "1.6.0"
+print("Native codec versions:", ", ".join(
+    f"{name}={features.version(name)}" for name in ("webp", "libtiff", "jpg", "zlib", "freetype2")
+))
 left = Image.new("I", (2, 2), 5)
 right = Image.new("I", (2, 2), 7)
 assert ImageMath.lambda_eval(lambda values: values["left"] + values["right"], left=left, right=right).getpixel((0, 0)) == 12

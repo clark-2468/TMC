@@ -36,6 +36,13 @@ checkout https://github.com/emscripten-core/emsdk.git "$sdk_rev" "$work/emsdk"
 download https://github.com/pyodide/pyodide/releases/download/314.0.8/xbuildenv-314.0.8.tar.gz \
   "$work/xbuildenv.tar.gz" ba3ca1187b13dbb5d1210aa8c0ce10720ace512d64b174ef6432ce12983f9c37
 test "$(jq -r '.releases["5.0.3"]' "$work/emsdk/emscripten-releases-tags.json")" = 065bfade0ee2c02138b83cb10049d8be95e146b6
+sdk_archive=065bfade0ee2c02138b83cb10049d8be95e146b6-wasm-binaries.tar.xz
+node_archive=node-v22.16.0-linux-x64.tar.xz
+mkdir "$work/emsdk/downloads"
+download https://storage.googleapis.com/webassembly/emscripten-releases-builds/linux/065bfade0ee2c02138b83cb10049d8be95e146b6/wasm-binaries.tar.xz \
+  "$work/emsdk/downloads/$sdk_archive" 7ae996db24911edc535cccf069fb8a3ed63e8dac7abe58e758431abfe3255165
+download https://storage.googleapis.com/webassembly/emscripten-releases-builds/deps/node-v22.16.0-linux-x64.tar.xz \
+  "$work/emsdk/downloads/$node_archive" f4cb75bb036f0d0eddf6b79d9596df1aaab9ddccd6a20bf489be5abe9467e84e
 "$work/emsdk/emsdk" install 5.0.3
 "$work/emsdk/emsdk" activate --embedded 5.0.3
 # shellcheck disable=SC1091
