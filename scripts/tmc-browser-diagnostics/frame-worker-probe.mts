@@ -71,16 +71,26 @@ try {
 	await once(server.listen(Number(app.port), '127.0.0.1'), 'listening');
 	const browser = await (engine === 'webkit' ? webkit : chromium).launch();
 	try {
-		for (const mode of ['minimal', 'runtime'] as const) {
+		for (const [mode, localBlobRouting] of [
+			['minimal', false], ['runtime', false], ...engine === 'webkit' ? [['minimal', true], ['runtime', true]] : [],
+		] as [string, boolean][]) {
 			const context = await browser.newContext({ ignoreHTTPSErrors: true });
 			try {
 				const outside: string[] = [];
+				const opaqueBlob: string[] = [];
 				await context.route('**/*', async route => {
 					const url = new URL(route.request().url());
 					if (url.origin === app.origin || url.origin === runner.origin) {
 						await route.continue();
+					} else if (route.request().method() === 'GET' && /^blob:null\/[0-9a-f-]+$/i.test(url.href)) {
+						opaqueBlob.push(route.request().resourceType());
+						if (localBlobRouting) {
+							await route.continue();
+						} else {
+							await route.abort();
+						}
 					} else {
-						outside.push(url.origin);
+						outside.push(url.protocol + ' ' + url.origin);
 						await route.abort();
 					}
 				});
@@ -175,10 +185,10 @@ try {
 						document.body.append(frame);
 					});
 				}, { frameUrl, mode, keys: Array.from(assets.keys()) });
+				console.log(JSON.stringify({ engine, version: browser.version(), mode, localBlobRouting, opaqueBlob, outside, result, diagnostic }));
 				if (outside.length) {
 					throw new Error('Unexpected outbound probe requests: ' + outside.join(', '));
 				}
-				console.log(JSON.stringify({ engine, version: browser.version(), mode, result, diagnostic }));
 				if (engine === 'chromium' && (result as { outcome: string }).outcome !== (mode === 'minimal' ? 'minimal' : 'ready')) {
 					throw new Error('Chromium control failed');
 				}
