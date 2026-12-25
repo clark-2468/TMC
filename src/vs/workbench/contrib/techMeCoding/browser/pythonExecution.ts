@@ -3,11 +3,12 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { isChrome } from '../../../../base/browser/browser.js';
 import { mainWindow } from '../../../../base/browser/window.js';
 import { CancellationTokenSource } from '../../../../base/common/cancellation.js';
 import { Emitter, Event } from '../../../../base/common/event.js';
 import { Disposable, DisposableStore, IDisposable, toDisposable } from '../../../../base/common/lifecycle.js';
-import { isWeb } from '../../../../base/common/platform.js';
+import { isIOS, isWeb } from '../../../../base/common/platform.js';
 import { basename } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
 import { ITextModel } from '../../../../editor/common/model.js';
@@ -40,6 +41,7 @@ export interface PythonRecording {
 export interface IPythonExecutionService {
 	readonly _serviceBrand: undefined;
 	readonly enabled: boolean;
+	readonly compatibilityMessage: string | undefined;
 	readonly busy: boolean;
 	readonly status: string;
 	readonly onDidChange: Event<void>;
@@ -60,6 +62,7 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 	private readonly resets = this._register(new Emitter<void>());
 	readonly onDidReset = this.resets.event;
 	private readonly runner: string | undefined;
+	readonly compatibilityMessage: string | undefined;
 	private readonly current = this._register(new DisposableStore());
 	private assets: Record<string, ArrayBuffer> | undefined;
 	private session: ReturnType<typeof createPythonSession> | undefined;
@@ -81,7 +84,10 @@ class BrowserPythonExecution extends Disposable implements IPythonExecutionServi
 		@IStatusbarService private readonly bar: IStatusbarService,
 	) {
 		super();
-		this.runner = isWeb ? approvedRunner(environment.options?.tmcPython) : undefined;
+		if (isWeb && (!isChrome || isIOS)) {
+			this.compatibilityMessage = localize('browserUnsupported', "Python execution is unavailable in this browser. Use a verified desktop version of Google Chrome or Microsoft Edge. You can still work on your projects and export a ZIP backup.");
+		}
+		this.runner = isWeb && !this.compatibilityMessage ? approvedRunner(environment.options?.tmcPython) : undefined;
 		if (this.runner) {
 			this._register(resolver.registerTextModelContentProvider(this.resource.scheme, {
 				provideTextContent: async resource => resource.toString() === this.resource.toString()

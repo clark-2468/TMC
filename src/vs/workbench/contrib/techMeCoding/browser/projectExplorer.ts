@@ -360,6 +360,8 @@ class ProjectExplorer extends ViewPane {
 				};
 				controls.add(python.onDidChange(update));
 				update();
+			} else if (python.compatibilityMessage) {
+				dom.append(content, dom.$('p.project-python')).textContent = python.compatibilityMessage;
 			}
 			renderFigures(content, gallery?.canvases ?? []);
 			const create = async (folder: boolean) => {
