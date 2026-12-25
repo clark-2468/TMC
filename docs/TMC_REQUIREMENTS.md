@@ -31,6 +31,23 @@ The educational experience should be detailed, intuitive, visual and interactive
 
 ---
 
+## Product scope
+
+The following features are excluded from the requirements and all roadmap phases. They are not backlog items. Keep the existing capabilities in the right-hand column.
+
+| Area | Out of scope | Retained capabilities |
+| --- | --- | --- |
+| Learner state | Cross-session progress tracking, automatic lesson resume after restart, learner profiles | Step navigation and per-step drafts while the lesson tab is open |
+| Learning paths | A complete structured Python curriculum, adaptive difficulty, personalised learning paths | Standalone example lessons and learner-selected topics |
+| Tutoring | Long-term AI tutor memory and fully offline AI tutoring | Optional online tutoring with consent and offline use of imported lessons |
+| Assessment | Automatic grading of arbitrary learner code and automatic verification of project creation steps | Prediction answer checks, hints and guided projects with learner-run tests |
+| Visualisation | Live execution visualisation while typing, graphical memory or heap diagrams, dedicated Git animations and file system animations | Author-provided traces, recorded Python playback, shared reference labels and hands-on Git and file exercises |
+| Interface | Progressive unlocking of IDE features, a built-in lesson library browser and a visual lesson authoring editor | Standard IDE tools, lesson import, generation and JSON editing |
+| Engagement | Achievements and rewards, learning analytics dashboards | Feedback on individual exercises |
+| Python runtime | A bundled Python interpreter | A separately installed interpreter and project virtual environments |
+
+---
+
 ## 2. Core Product Requirements
 
 ### 2.1 Desktop Application
@@ -160,7 +177,7 @@ The system should avoid unexpectedly overwriting user-written code.
 
 TMC should prioritise clarity and understanding over brevity.
 
-Explanations must assume that the learner may have no previous experience of programming. Give learners hints and actionable checks before supplying exercise solutions, unless they explicitly ask for a solution. Introduce advanced IDE features progressively as learners gain confidence.
+Explanations must assume that the learner may have no previous experience of programming. Give learners hints and actionable checks before supplying exercise solutions, unless they explicitly ask for a solution. Explain IDE tools when a lesson uses them. Keep all tools available throughout.
 
 For example, when introducing:
 
@@ -331,7 +348,7 @@ Potential content includes:
 - Step-by-step instructions.
 - Exercises.
 - Expected outputs.
-- Validation checks.
+- Expected answers for prediction exercises.
 - Diagram or visualisation descriptions.
 - Author-provided execution traces.
 
@@ -351,7 +368,7 @@ The AI tutor should eventually be able to:
 - Generate examples.
 - Offer hints.
 - Help diagnose errors.
-- Adapt explanations to the learner's understanding.
+- Clarify the current step using the learner’s question and authorised context.
 - Generate additional exercises.
 - Produce structured lesson content.
 - Explain execution visualisations.
@@ -376,7 +393,7 @@ The format should:
 2. Separate educational content from application behaviour.
 3. Support multiple lesson steps.
 4. Include code snippets and expected outputs.
-5. Support validation checks.
+5. Support checks against expected prediction answers.
 6. Describe visualisations in a structured manner.
 7. Support optional execution traces.
 8. Be readable and generatable by AI.
@@ -640,7 +657,7 @@ Avoid attempting to implement the entire application in a single task.
 - Display lessons alongside editable Python code.
 - Support lesson navigation.
 - Add exercises and validation feedback.
-- Preserve learner edits.
+- Preserve per-step drafts while the lesson tab is open.
 - Improve the beginner-friendly presentation.
 
 ### Phase 3 — Execution Visualisations
