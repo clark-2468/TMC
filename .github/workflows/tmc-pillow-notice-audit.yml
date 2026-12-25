@@ -26,7 +26,8 @@ jobs:
       - name: Build pinned source and retain only text evidence
         run: |
           set -euo pipefail
-          work="$RUNNER_TEMP/pillow-attribution"
+          # Match the scratch directory used by the qualified wheel build.
+          work="$RUNNER_TEMP/tmc-pillow"
           bash scripts/tmc-pillow/build.sh "$work"
           wheel="$work/wheels/pillow-13.0.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
           python scripts/tmc-pillow/inspect-wheel.py "$wheel"
