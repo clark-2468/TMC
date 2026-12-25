@@ -1,0 +1,47 @@
+name: TMC Pillow bundle attribution
+on:
+  pull_request:
+    branches: [web-migration]
+    paths:
+      - '.github/workflows/tmc-pillow-notice-audit.yml'
+      - 'scripts/tmc-pillow/audit-bundle.py'
+permissions:
+  contents: read
+concurrency:
+  group: pillow-bundle-attribution-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bundle:
+    if: github.repository == 'clark-2468/TMC' && github.event.repository.private == false
+    name: Verified wheel bundle inventory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14.2'
+      - name: Build pinned source and retain only text evidence
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/pillow-attribution"
+          bash scripts/tmc-pillow/build.sh "$work"
+          wheel="$work/wheels/pillow-13.0.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
+          python scripts/tmc-pillow/inspect-wheel.py "$wheel"
+          python scripts/tmc-pillow/linkage.py "$work"
+          python scripts/tmc-pillow/audit-bundle.py "$wheel" > "$RUNNER_TEMP/pillow-bundle-inventory.json"
+          python - "$RUNNER_TEMP/pillow-bundle-inventory.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1]) as f:
+              report = json.load(f)
+          for key in ("wheel_sha256", "roots", "dynamic_dependencies", "notices"):
+              print(key, report[key])
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pillow-bundle-inventory
+          path: ${{ runner.temp }}/pillow-bundle-inventory.json
+          if-no-files-found: error
+          retention-days: 1
