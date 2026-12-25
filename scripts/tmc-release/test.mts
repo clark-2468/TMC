@@ -77,27 +77,50 @@ try {
 		await page.locator('.monaco-workbench').waitFor({ timeout: 90000 });
 		expect(await page.evaluate(() => isSecureContext && crossOriginIsolated)).toBe(true);
 		const entry = '/out/vs/workbench/workbench.web.main.internal.js';
-		await page.evaluate(async entry => {
-			const lesson = { version: 1, title: 'Local HTTPS lesson', objective: 'Calculate a number.', steps: [{
-				title: 'Calculate', instruction: 'Run the draft.', check: 'Check the number.', code: 'print(6 * 7)',
-			}, {
-				title: 'Review the result', instruction: 'Read the number.', check: 'Check the calculation.', code: 'print(42)',
-			}] };
-			const storage = await navigator.storage.getDirectory();
-			const file = await storage.getFileHandle('local-https.tmc.json', { create: true });
-			const stream = await file.createWritable();
-			await stream.write(JSON.stringify(lesson));
-			await stream.close();
-			const windowWithPicker = window as typeof window & { showOpenFilePicker?: () => Promise<FileSystemFileHandle[]> };
-			const picker = windowWithPicker.showOpenFilePicker;
-			windowWithPicker.showOpenFilePicker = async () => [file];
-			try {
+		const fixture = { version: 1, title: 'Local HTTPS lesson', objective: 'Calculate a number.', steps: [{
+			title: 'Calculate', instruction: 'Run the draft.', check: 'Check the number.', code: 'print(6 * 7)',
+		}, {
+			title: 'Review the result', instruction: 'Read the number.', check: 'Check the calculation.', code: 'print(42)',
+		}] };
+		if (otherBrowser) {
+			// Use the real project file chooser when the native workbench picker or OPFS is unavailable.
+			await page.evaluate(async entry => {
 				const { commands } = await import(entry);
-				await commands.executeCommand('techMeCoding.importInstructions');
-			} finally {
-				windowWithPicker.showOpenFilePicker = picker;
-			}
-		}, entry);
+				await commands.executeCommand('workbench.view.explorer');
+			}, entry);
+			const project = page.locator('.tmc-project-files:visible');
+			await project.getByRole('button', { name: 'New Project', exact: true }).click();
+			const name = page.locator('.quick-input-widget input:visible').first();
+			await name.fill('HTTPS lesson fixture');
+			await name.press('Enter');
+			const choose = page.waitForEvent('filechooser');
+			await project.getByRole('button', { name: 'Import Files', exact: true }).click();
+			await (await choose).setFiles({
+				name: 'local-https.tmc.json', mimeType: 'application/json',
+				buffer: Buffer.from(JSON.stringify(fixture)),
+			});
+			await project.getByRole('button', { name: 'Manage local-https.tmc.json', exact: true }).click();
+			await page.locator('.quick-input-widget:visible').getByText('Open as Lesson', { exact: true }).click();
+			await expect(page.locator('.tmc-lesson:visible').getByRole('heading', { name: fixture.title, exact: true })).toBeVisible();
+			await project.getByRole('button', { name: 'Close Project', exact: true }).click();
+		} else {
+			await page.evaluate(async ({ entry, fixture }) => {
+				const storage = await navigator.storage.getDirectory();
+				const file = await storage.getFileHandle('local-https.tmc.json', { create: true });
+				const stream = await file.createWritable();
+				await stream.write(JSON.stringify(fixture));
+				await stream.close();
+				const windowWithPicker = window as typeof window & { showOpenFilePicker?: () => Promise<FileSystemFileHandle[]> };
+				const picker = windowWithPicker.showOpenFilePicker;
+				windowWithPicker.showOpenFilePicker = async () => [file];
+				try {
+					const { commands } = await import(entry);
+					await commands.executeCommand('techMeCoding.importInstructions');
+				} finally {
+					windowWithPicker.showOpenFilePicker = picker;
+				}
+			}, { entry, fixture });
+		}
 		const lesson = page.locator('.tmc-lesson:visible');
 		await expect(lesson.locator('h1')).toHaveText('Local HTTPS lesson');
 		if (mobileSession) {
