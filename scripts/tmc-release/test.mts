@@ -43,6 +43,20 @@ try {
 		const wheels = new Set<string>();
 		const errors: string[] = [];
 		let runnerHeaders: Record<string, string> | undefined;
+		let runnerRequests = 0;
+		if (otherBrowser) {
+			page.on('requestfailed', request => {
+				const url = new URL(request.url());
+				if (sites.includes(url.origin)) {
+					console.log('Loopback request failed', url.origin, url.pathname, request.failure()?.errorText);
+				}
+			});
+			page.on('console', message => {
+				if (['warning', 'error'].includes(message.type())) {
+					console.log('Browser diagnostic:', message.text());
+				}
+			});
+		}
 		let serveVerifiedRuntime = !runnerOrigin;
 		context.on('serviceworker', worker => unexpected.add('Service worker ' + new URL(worker.url()).origin));
 		page.on('websocket', socket => unexpected.add('WebSocket ' + new URL(socket.url()).origin));
@@ -56,6 +70,9 @@ try {
 			const request = route.request();
 			const url = new URL(request.url());
 			const method = request.method();
+			if (url.origin === runnerOrigin) {
+				runnerRequests++;
+			}
 			if (url.pathname.endsWith('.whl')) {
 				expect(url.origin).toBe(appOrigin);
 				wheels.add(url.pathname);
@@ -76,6 +93,10 @@ try {
 		expect(document?.headers()['content-security-policy']).toContain('require-trusted-types-for \'script\'');
 		await page.locator('.monaco-workbench').waitFor({ timeout: 90000 });
 		expect(await page.evaluate(() => isSecureContext && crossOriginIsolated)).toBe(true);
+		const capabilities = await page.evaluate(() => ({
+			trustedTypes: Boolean((window as Window & { trustedTypes?: unknown }).trustedTypes),
+			wasmSuspending: Object.hasOwn(WebAssembly, 'Suspending'),
+		}));
 		const entry = '/out/vs/workbench/workbench.web.main.internal.js';
 		const fixture = { version: 1, title: 'Local HTTPS lesson', objective: 'Calculate a number.', steps: [{
 			title: 'Calculate', instruction: 'Run the draft.', check: 'Check the number.', code: 'print(6 * 7)',
@@ -165,7 +186,9 @@ try {
 			console.log('The lesson stayed open during a simulated IndexedDB quota error and saved after storage recovered');
 		}
 		const run = lesson.getByRole('button', { name: 'Run', exact: true });
-		if (runnerOrigin) {
+		// Verify the existing fail-closed capability gate on alternate engines that lack a prerequisite.
+		const canUseRunner = !otherBrowser || (capabilities.trustedTypes && capabilities.wasmSuspending);
+		if (runnerOrigin && canUseRunner) {
 			const status = lesson.getByRole('status', { name: 'Python runtime status', exact: true });
 			await expect(status).toHaveText('Python unavailable. Reset to retry.', { timeout: 90000 });
 			expect(runnerHeaders).toBeUndefined();
@@ -194,7 +217,14 @@ try {
 			await checkProjects(page, entry, wheels);
 		} else {
 			await expect(run).toHaveCount(0);
-			console.log('Verified that Python stays disabled without a configured runner');
+			await expect(lesson.getByRole('button', { name: 'Reset Python', exact: true })).toHaveCount(0);
+			expect(runnerRequests).toBe(0);
+			expect(runnerHeaders).toBeUndefined();
+			if (runnerOrigin) {
+				console.log('Configured Python stayed disabled because the browser lacks a prerequisite:', capabilities);
+			} else {
+				console.log('Verified that Python stays disabled without a configured runner');
+			}
 		}
 		expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 		expect(errors).toEqual([]);

@@ -64,9 +64,11 @@ jobs:
             -keyout "$work/loopback.key" -out "$work/loopback.crt"
           node scripts/tmc-release/stage.mts "$work/configured" https://tmc-app.test:3443 https://tmc-runner.test:3443
           node scripts/tmc-release/verify.mts "$work/configured"
-          node scripts/tmc-release/test.mts "$work/configured" "$work/loopback.crt" "$work/loopback.key" "--$ENGINE"
+          configured_status=0
+          node scripts/tmc-release/test.mts "$work/configured" "$work/loopback.crt" "$work/loopback.key" "--$ENGINE" || configured_status=$?
           export TMC_PYODIDE="$work/configured/app/tmc-python/314.0.8"
           export TMC_WHEELS="$TMC_PYODIDE"
           node scripts/tmc-release/stage.mts "$work/recovery" https://tmc-app.test:3443
           node scripts/tmc-release/verify.mts "$work/recovery"
           node scripts/tmc-release/test.mts "$work/recovery" "$work/loopback.crt" "$work/loopback.key" "--$ENGINE"
+          exit "$configured_status"
