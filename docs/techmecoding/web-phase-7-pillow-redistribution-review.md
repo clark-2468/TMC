@@ -1,0 +1,27 @@
+# Pillow backport redistribution review
+
+The candidate is Pillow 13.0.0 for CPython 3.14 on Pyodide 314.0.8, WebAssembly ABI 2026_0. It applies upstream ImageMath fix f1d7ae17507a9131ee5f7599dd045a6ef4d40e08 and builds with libwebp 1.6.0. The two independently built 1,057,352-byte wheels matched SHA-256 9c41c1d846f31844ffb7acec0d40ed54b1179afb6133b9ce37613ff300f0cda2. One copy passed the configured and recovery Chromium rehearsals in a disposable CI checkout. The existing product pin still selects the previous wheel.
+
+[Qualification run](https://github.com/clark-2468/TMC/actions/runs/51770305986) · [Qualification procedure](web-phase-7-pillow-qualification.md) · [Upstream advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+
+## Verified notices for the observed native inputs
+
+The full matched link trace and notice hashes are in [native linkage evidence](pillow-wasm-notices/native-linkage-51770305986.json). The trace records static inputs and source-tree notice hashes. The separate runtime probe read the reported codec versions. An empty libpng archive-input list reflects the observed link trace. The build prepared libpng and the scientific PNG round-trip passed with Pillow's codec and zlib.
+
+| Component | Source and observed linkage | Notice and distribution review |
+| --- | --- | --- |
+| Pillow 13.0.0 | [Original release](https://pypi.org/project/Pillow/13.0.0/) and [upstream fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08). Recorded wheel notice matches the original MIT-CMU licence. | Preserve the complete [Pillow licence](pillow-wasm-notices/Pillow-LICENSE.txt) and record the backport and native recipe changes. The Pyodide recipe's HPND label differs from the exact source licence text. |
+| libwebp 1.6.0 | [Tagged source](https://github.com/webmproject/libwebp/tree/v1.6.0); linked libwebp, demux and mux. | Preserve [BSD terms](pillow-wasm-notices/libwebp-COPYING.txt) and [patent grant](pillow-wasm-notices/libwebp-PATENTS.txt). |
+| libtiff 4.7.2 | [Official source archive](https://download.osgeo.org/libtiff/tiff-4.7.2.tar.xz); linked static library. The notice matches the build-emitted licence hash. | Carry the complete [TIFF notice](pillow-wasm-notices/libtiff-LICENSE.txt), including its embedded copyright notices and warranty disclaimer. |
+| IJG JPEG 9f | [SDK port recipe](https://github.com/emscripten-core/emscripten/blob/5.0.3/tools/ports/libjpeg.py); linked libjpeg. Debian's original tarball SHA-512 matched the SDK source pin. | Preserve the verbatim [IJG README](pillow-wasm-notices/IJG-README.txt). Include the binary-use acknowledgement below. |
+| zlib 1.3.1 | [SDK port recipe](https://github.com/emscripten-core/emscripten/blob/5.0.3/tools/ports/zlib.py); linked libz. Independently reproduced the pinned source digest and matched the build-emitted notice hash. | Carry the [zlib notice](pillow-wasm-notices/zlib-LICENSE.txt) and identify source modifications where applicable. |
+| FreeType 2.13.3 | [SDK port recipe](https://github.com/emscripten-core/emscripten/blob/5.0.3/tools/ports/freetype.py); linked legacy SJLJ build. Independently reproduced the pinned source digest and matched the two notice hashes. | Present the [licence selection notice](pillow-wasm-notices/FreeType-LICENSE.txt) and review binary attribution under the [FreeType License](pillow-wasm-notices/FreeType-FTL.txt). Include the acknowledgement and full disclaimer in the distributed notice set. |
+
+The IJG documentation acknowledgement is “this software is based in part on the work of the Independent JPEG Group”. Under the FreeType License option the documentation should acknowledge the FreeType Project and reproduce the applicable copyright and disclaimer from FTL.TXT. The verbatim notices and [SHA-256 manifest](pillow-wasm-notices/SHA256SUMS) are review inputs.
+
+## Runtime integration and release gates
+
+1. Confirm the resolved link and licence inventory, including any compiler runtimes and vendored code incorporated into the exact wheel beyond the directly observed archives. Review unresolved advisories for these native versions and the security backport. Retain the source revisions, patch, recipes, and digest records for corresponding source.
+2. Obtain the owner's redistribution decision before selecting the candidate. Existing test success qualifies the recorded configuration, and the review covers the currently observed native inputs. Remaining bundled-code attribution and release approval are open.
+3. In a separate runtime change, obtain the exact wheel from the pinned build in local or disposable CI custody. Accept it as an explicit packaging input and retain size and digest verification in both staging and the isolated worker. If candidate bytes are absent or modified, the packaging path should fail closed. Replace the fetch path for the previous pinned wheel as part of the same change. Keep the runtime/browser free of wheel download credentials and external wheel access.
+4. Place the approved notices and matching attribution inside both final package roots and verify their bytes alongside the wheel, runtime assets and CSP. Re-run the exact configured and recovery packages and the independent release build comparison with those inputs, preserve the verified pair on an authorised machine, and require applicable tests, CodeQL and owner manual squash for integration. None of these checks authorises distribution or deployment.
