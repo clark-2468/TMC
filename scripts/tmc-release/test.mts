@@ -3,25 +3,36 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { lookup } from 'node:dns/promises';
 import { resolve } from 'node:path';
-import { chromium, devices, expect } from '@playwright/test';
+import { chromium, devices, expect, firefox, webkit } from '@playwright/test';
 import { checkProjects } from '../tmc-python/workbench.mts';
 import { rehearse } from './rehearse.mts';
 
-const [, , root, certificate, key, mobileFlag, ...extra] = process.argv;
-const mobile = mobileFlag === '--mobile';
-if (!root || !certificate || !key || (mobileFlag && !mobile) || extra.length) {
-	throw new Error('Usage: node scripts/tmc-release/test.mts <release-directory> <local-certificate> <local-key> [--mobile]');
+const [, , root, certificate, key, mode, ...extra] = process.argv;
+const mobile = mode === '--mobile';
+const otherBrowser = mode === '--firefox' ? firefox : mode === '--webkit' ? webkit : undefined;
+if (!root || !certificate || !key || (mode && !mobile && !otherBrowser) || extra.length) {
+	throw new Error('Usage: node scripts/tmc-release/test.mts <release-directory> <local-certificate> <local-key> [--mobile|--firefox|--webkit]');
 }
 const { appOrigin, runnerOrigin, chromiumArgs, server } = await rehearse(resolve(root), certificate, key);
 const sites = [appOrigin, runnerOrigin].filter((origin): origin is string => Boolean(origin));
 try {
-	const browser = await chromium.launch({
+	if (otherBrowser) {
+		// Alternate engines use the OS resolver. Keep the disposable TLS exception on loopback.
+		for (const origin of sites) {
+			const addresses = await lookup(new URL(origin).hostname, { all: true });
+			if (!addresses.length || addresses.some(({ address }) => address !== '127.0.0.1')) {
+				throw new Error('Alternate browser rehearsal requires IPv4 loopback host mappings');
+			}
+		}
+	}
+	const browser = otherBrowser ? await otherBrowser.launch() : await chromium.launch({
 		executablePath: process.env.TMC_CHROMIUM,
 		args: chromiumArgs,
 	});
 	try {
-		const context = await browser.newContext(mobile ? devices['Pixel 7'] : {});
+		const context = await browser.newContext(mobile ? devices['Pixel 7'] : otherBrowser ? { ignoreHTTPSErrors: true } : {});
 		const page = await context.newPage();
 		const mobileSession = mobile ? await context.newCDPSession(page) : undefined;
 		if (mobileSession) {
@@ -165,7 +176,7 @@ try {
 		expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 		expect(errors).toEqual([]);
 		expect([...unexpected]).toEqual([]);
-		console.log('Verified isolated HTTPS workbench and absence of outbound requests, sockets and service workers');
+		console.log(`Verified isolated HTTPS workbench on ${(otherBrowser ?? chromium).name()} ${browser.version()} and absence of outbound requests, sockets and service workers`);
 	} finally {
 		await browser.close();
 	}
