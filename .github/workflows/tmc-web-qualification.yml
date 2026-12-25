@@ -1,0 +1,246 @@
+name: TMC web release qualification
+
+on:
+  pull_request:
+    branches: [web-migration]
+    paths:
+      - '.github/workflows/tmc-web-qualification.yml'
+  workflow_call:
+    inputs:
+      source_commit:
+        description: Approved full web-migration commit
+        required: true
+        type: string
+      source_tree:
+        description: Approved full Git tree
+        required: true
+        type: string
+      app_origin:
+        description: Assigned production Pages application origin, or empty for loopback
+        default: ''
+        type: string
+      runner_origin:
+        description: Assigned production Pages runner origin, or empty for loopback
+        default: ''
+        type: string
+      retain_packages:
+        description: Retain rehearsal archives in a private manual caller
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  SOURCE_COMMIT: ${{ inputs.source_commit || github.event.pull_request.base.sha }}
+  SOURCE_TREE: ${{ inputs.source_tree }}
+  RETAIN_PACKAGES: ${{ inputs.retain_packages || false }}
+  APP_ORIGIN: ${{ inputs.app_origin }}
+  RUNNER_ORIGIN: ${{ inputs.runner_origin }}
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  PNPM_CONFIG_FROZEN_LOCKFILE: 'true'
+
+jobs:
+  build:
+    name: Clean build ${{ matrix.replica }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [a, b]
+    steps:
+      - name: Check source and retention policy
+        env:
+          VISIBILITY: ${{ github.event.repository.visibility }}
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            [[ "$SOURCE_TREE" =~ ^[0-9a-f]{40}$ ]]
+          fi
+          if [[ "$RETAIN_PACKAGES" == true ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            test "$VISIBILITY" = private
+            test "$PRIVATE_REPO" = true
+          fi
+          if [[ -n "$APP_ORIGIN$RUNNER_ORIGIN" ]]; then
+            test "$RETAIN_PACKAGES" = true
+            pages_origin='^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev$'
+            [[ "$APP_ORIGIN" =~ $pages_origin && "$RUNNER_ORIGIN" =~ $pages_origin ]]
+            test "$APP_ORIGIN" != "$RUNNER_ORIGIN"
+          fi
+          echo "QUALIFICATION_DIR=$RUNNER_TEMP/tmc-qualification" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: clark-2468/TMC
+          ref: ${{ env.SOURCE_COMMIT }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          git merge-base --is-ancestor HEAD refs/remotes/origin/web-migration
+          tree=$(git rev-parse 'HEAD^{tree}')
+          if [[ -n "$SOURCE_TREE" ]]; then test "$tree" = "$SOURCE_TREE"; fi
+          test -z "$(git status --porcelain=v1)"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-pnpm
+      - name: Install frozen dependencies and browser
+        run: |
+          pnpm --dir build install --frozen-lockfile
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm --dir remote --filter ./web install --frozen-lockfile --ignore-scripts
+          pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Check types, lint, tests and production graph
+        run: |
+          pnpm run typecheck-client
+          pnpm exec tsc --noEmit --skipLibCheck --strict --target es2023 --module nodenext --allowImportingTsExtensions --types node scripts/tmc-release/*.mts
+          pnpm run oxlint scripts/tmc-release scripts/tmc-python/workbench.mts
+          set -o pipefail
+          mkdir -p "$QUALIFICATION_DIR/evidence"
+          pnpm --dir build test | tee "$QUALIFICATION_DIR/evidence/build-tests.txt"
+          for graph in . build remote; do
+            audit="$RUNNER_TEMP/qualification-audit.json"
+            pnpm --dir "$graph" audit --prod --json > "$audit" || true
+            jq -e '.metadata.vulnerabilities | select(.critical == 0)' "$audit" \
+              > "$QUALIFICATION_DIR/evidence/$(basename "$graph" | sed 's/^\.$/root/').audit.json"
+          done
+      - name: Record environment
+        env:
+          REPLICA: ${{ matrix.replica }}
+        run: |
+          jq -n \
+            --arg replica "$REPLICA" --arg source "$(git rev-parse HEAD)" --arg tree "$(git rev-parse 'HEAD^{tree}')" \
+            --arg image_os "${ImageOS:?}" --arg image_version "${ImageVersion:?}" --arg arch "$RUNNER_ARCH" \
+            --arg kernel "$(uname -r)" --arg node "$(node --version)" --arg pnpm "$(pnpm --version)" \
+            --arg playwright "$(pnpm exec playwright --version)" \
+            '{replica:$replica,source:$source,tree:$tree,image_os:$image_os,image_version:$image_version,arch:$arch,kernel:$kernel,node:$node,pnpm:$pnpm,playwright:$playwright}' \
+            > "$QUALIFICATION_DIR/evidence/environment.json"
+      - name: Build minified workbench
+        env:
+          BUILD_SOURCEVERSION: ${{ env.SOURCE_COMMIT }}
+          GOMAXPROCS: '2'
+          GOMEMLIMIT: '3000MiB'
+          NODE_OPTIONS: --max-old-space-size=4608
+        run: pnpm run gulp vscode-web-min
+      - name: Stage and verify the release and recovery roots
+        run: |
+          mkdir -p "$QUALIFICATION_DIR/packages"
+          node scripts/tmc-release/stage.mts "$QUALIFICATION_DIR/configured" https://tmc-app.test:3443 https://tmc-runner.test:3443
+          export TMC_PYODIDE="$QUALIFICATION_DIR/configured/app/tmc-python/314.0.8"
+          export TMC_WHEELS="$TMC_PYODIDE"
+          node scripts/tmc-release/stage.mts "$QUALIFICATION_DIR/recovery" https://tmc-app.test:3443
+          node scripts/tmc-release/stage.mts "$QUALIFICATION_DIR/mock" https://tmc-app.test:3443 --mock-ai
+      - name: Validate loopback HTTPS and recovery
+        run: |
+          set -o pipefail
+          umask 077
+          export TMC_RELEASE_CERTIFICATE="$RUNNER_TEMP/tmc-qualification.crt"
+          export TMC_RELEASE_KEY="$RUNNER_TEMP/tmc-qualification.key"
+          openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
+            -subj /CN=tmc-app.test -addext subjectAltName=DNS:tmc-app.test,DNS:tmc-runner.test \
+            -keyout "$TMC_RELEASE_KEY" -out "$TMC_RELEASE_CERTIFICATE"
+          node scripts/tmc-release/test.mts "$QUALIFICATION_DIR/configured" "$TMC_RELEASE_CERTIFICATE" "$TMC_RELEASE_KEY" 2>&1 | tee -a "$QUALIFICATION_DIR/evidence/browser-tests.txt"
+          TMC_RELEASE_DIR="$QUALIFICATION_DIR/recovery" node scripts/test-tmc-web.mts --audit-ai 2>&1 | tee -a "$QUALIFICATION_DIR/evidence/browser-tests.txt"
+          node scripts/tmc-release/test.mts "$QUALIFICATION_DIR/recovery" "$TMC_RELEASE_CERTIFICATE" "$TMC_RELEASE_KEY" --mobile 2>&1 | tee -a "$QUALIFICATION_DIR/evidence/browser-tests.txt"
+          TMC_RELEASE_DIR="$QUALIFICATION_DIR/mock" node scripts/test-tmc-web.mts --mock-ai 2>&1 | tee -a "$QUALIFICATION_DIR/evidence/browser-tests.txt"
+      - name: Verify inventories and generate local archives
+        run: |
+          umask 022
+          roots="$QUALIFICATION_DIR"
+          if [[ -n "$APP_ORIGIN" ]]; then
+            export TMC_PYODIDE="$QUALIFICATION_DIR/configured/app/tmc-python/314.0.8"
+            export TMC_WHEELS="$TMC_PYODIDE"
+            roots="$QUALIFICATION_DIR/pages"
+            mkdir "$roots"
+            node scripts/tmc-release/stage.mts "$roots/configured" "$APP_ORIGIN" "$RUNNER_ORIGIN"
+            node scripts/tmc-release/stage.mts "$roots/recovery" "$APP_ORIGIN"
+          fi
+          for mode in configured recovery; do
+            node scripts/tmc-release/verify.mts "$roots/$mode"
+            cp "$roots/$mode/release.json" "$QUALIFICATION_DIR/evidence/$mode.manifest.json"
+            jq -S '.files' "$roots/$mode/release.json" > "$QUALIFICATION_DIR/evidence/$mode.inventory.json"
+            node scripts/tmc-release/archive.mts "$roots/$mode" "$QUALIFICATION_DIR/packages/$mode.tar.gz" \
+              > "$QUALIFICATION_DIR/evidence/$mode.archive.json"
+          done
+          (cd "$QUALIFICATION_DIR/packages" && sha256sum configured.tar.gz recovery.tar.gz) > "$QUALIFICATION_DIR/evidence/archive.sha256"
+          (cd "$QUALIFICATION_DIR/evidence" && sha256sum *.manifest.json *.inventory.json) > "$QUALIFICATION_DIR/evidence/staged.sha256"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qualification-evidence-${{ github.run_attempt }}-${{ matrix.replica }}
+          path: ${{ env.QUALIFICATION_DIR }}/evidence/
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.retain_packages && github.event_name == 'workflow_dispatch' && github.event.repository.private && github.event.repository.visibility == 'private'
+        with:
+          name: qualification-private-packages-${{ github.run_attempt }}-${{ matrix.replica }}
+          path: ${{ env.QUALIFICATION_DIR }}/packages/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  compare:
+    name: Compare independent builds
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Select temporary comparison directory
+        run: echo "QUALIFICATION_DIR=$RUNNER_TEMP/tmc-qualification" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: qualification-evidence-${{ github.run_attempt }}-*
+          path: ${{ env.QUALIFICATION_DIR }}/evidence
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: inputs.retain_packages && github.event_name == 'workflow_dispatch' && github.event.repository.private && github.event.repository.visibility == 'private'
+        with:
+          pattern: qualification-private-packages-${{ github.run_attempt }}-*
+          path: ${{ env.QUALIFICATION_DIR }}/packages
+      - name: Compare exact outputs
+        run: |
+          set -euo pipefail
+          a="$QUALIFICATION_DIR/evidence/qualification-evidence-$GITHUB_RUN_ATTEMPT-a"
+          b="$QUALIFICATION_DIR/evidence/qualification-evidence-$GITHUB_RUN_ATTEMPT-b"
+          for side in "$a" "$b"; do (cd "$side" && sha256sum -c staged.sha256); done
+          env_fields='{source,tree,image_os,image_version,arch,node,pnpm,playwright}'
+          diff -u <(jq -S "$env_fields" "$a/environment.json") <(jq -S "$env_fields" "$b/environment.json")
+          for file in configured.manifest.json recovery.manifest.json configured.inventory.json recovery.inventory.json staged.sha256 archive.sha256; do
+            cmp -- "$a/$file" "$b/$file"
+          done
+          result='Archive SHA-256 values match. Archive files stayed in their build jobs.'
+          if [[ "$RETAIN_PACKAGES" == true ]]; then
+            pa="$QUALIFICATION_DIR/packages/qualification-private-packages-$GITHUB_RUN_ATTEMPT-a"
+            pb="$QUALIFICATION_DIR/packages/qualification-private-packages-$GITHUB_RUN_ATTEMPT-b"
+            (cd "$pa" && sha256sum -c "$a/archive.sha256")
+            (cd "$pb" && sha256sum -c "$b/archive.sha256")
+            cmp -- "$pa/configured.tar.gz" "$pb/configured.tar.gz"
+            cmp -- "$pa/recovery.tar.gz" "$pb/recovery.tar.gz"
+            result='Both private archive pairs matched byte-for-byte. See the private run artefacts.'
+          fi
+          {
+            echo '## Independent build comparison'
+            echo
+            echo 'The staged manifests and file inventories matched byte-for-byte.'
+            echo "$result"
+            echo
+            echo '### Build identities'
+            echo '```json'
+            jq -s . "$a/environment.json" "$b/environment.json"
+            echo '```'
+            echo '### Archive digests'
+            echo '```text'
+            cat "$a/archive.sha256"
+            echo '```'
+            echo '### Package origins'
+            echo '```json'
+            jq '.origins' "$a/configured.manifest.json"
+            echo '```'
+            echo 'The browser tests use loopback origins. This comparison does not clear deployment or release gates.'
+          } >> "$GITHUB_STEP_SUMMARY"
