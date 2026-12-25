@@ -18,7 +18,7 @@ import { ShellEnvDetectionCapability } from '../../../../../../platform/terminal
 import { TerminalCapability } from '../../../../../../platform/terminal/common/capabilities/capabilities.js';
 import { ITerminalCompletion, TerminalCompletionItemKind } from '../../browser/terminalCompletionItem.js';
 import { count } from '../../../../../../base/common/strings.js';
-import { ITerminalLogService, WindowsShellType } from '../../../../../../platform/terminal/common/terminal.js';
+import { GeneralShellType, ITerminalLogService, PosixShellType, WindowsShellType } from '../../../../../../platform/terminal/common/terminal.js';
 import { gitBashToWindowsPath, windowsToGitBashPath } from '../../browser/terminalGitBashHelpers.js';
 import { NullLogService } from '../../../../../../platform/log/common/log.js';
 import { TerminalSuggestSettingId } from '../../common/terminalSuggestConfiguration.js';
@@ -910,33 +910,48 @@ suite('TerminalCompletionService', () => {
 	}
 
 	suite('completion label escaping', () => {
-		test('| should escape special characters in file/folder names for POSIX shells', async () => {
-			const resourceOptions: TerminalCompletionResourceOptions = {
-				cwd: URI.parse('file:///test'),
-				showDirectories: true,
-				showFiles: true,
-				pathSeparator
-			};
-			validResources = [URI.parse('file:///test')];
+		const cwd = URI.parse('file:///test');
+
+		setup(() => {
+			validResources = [cwd];
 			childResources = [
 				{ resource: URI.parse('file:///test/[folder1]/'), isDirectory: true },
 				{ resource: URI.parse('file:///test/folder 2/'), isDirectory: true },
 				{ resource: URI.parse('file:///test/!special$chars&/'), isDirectory: true },
 				{ resource: URI.parse('file:///test/!special$chars2&'), isFile: true, executable: true }
 			];
-			const result = await terminalCompletionService.resolveResources(resourceOptions, '', 0, provider, capabilities);
-
-			assertCompletions(result, [
-				{ label: '.', detail: '/test/' },
-				{ label: './[folder1]/', detail: '/test/\[folder1]\/' },
-				{ label: './folder\ 2/', detail: '/test/folder\ 2/' },
-				{ label: './\!special\$chars\&/', detail: '/test/\!special\$chars\&/' },
-				{ label: './\!special\$chars2\&', detail: '/test/\!special\$chars2\&', kind: TerminalCompletionItemKind.File },
-				{ label: '../', detail: '/' },
-				standardTildeItem,
-			], { replacementRange: [0, 0] });
 		});
 
+		test('escapes special characters in file and folder labels for Bash', async () => {
+			const result = await terminalCompletionService.resolveResources({
+				cwd, showDirectories: true, showFiles: true, pathSeparator: '/'
+			}, '', 0, provider, capabilities, PosixShellType.Bash);
+
+			assert.deepStrictEqual(result?.map(item => item.label), [
+				'.',
+				'./\\[folder1\\]/',
+				'./folder 2/',
+				'./\\!special\\$chars\\&/',
+				'./\\!special\\$chars2\\&',
+				'../',
+				'~',
+			]);
+		});
+
+		for (const shellType of [GeneralShellType.PowerShell, WindowsShellType.CommandPrompt, undefined]) {
+			test('omits unsafe file and folder labels for ' + (shellType ?? 'an unknown shell'), async () => {
+				const result = await terminalCompletionService.resolveResources({
+					cwd, showDirectories: true, showFiles: true, pathSeparator
+				}, '', 0, provider, capabilities, shellType);
+
+				assertCompletions(result, [
+					{ label: '.', detail: '/test/' },
+					{ label: './folder 2/', detail: '/test/folder 2/' },
+					{ label: '../', detail: '/' },
+					standardTildeItem,
+				], { replacementRange: [0, 0] });
+			});
+		}
 	});
 
 	suite('Provider Configuration', () => {
