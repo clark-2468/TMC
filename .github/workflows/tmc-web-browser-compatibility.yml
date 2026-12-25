@@ -5,7 +5,8 @@ on:
     branches: [web-migration]
     paths:
       - '.github/workflows/tmc-web-browser-compatibility.yml'
-      - 'scripts/tmc-release/test.mts'
+      - 'scripts/tmc-release/**'
+      - 'src/vs/workbench/contrib/techMeCoding/**'
 
 permissions:
   contents: read
@@ -23,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [firefox, webkit]
+        engine: [chrome, msedge, firefox, webkit]
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       PNPM_CONFIG_FROZEN_LOCKFILE: 'true'
@@ -51,10 +52,11 @@ jobs:
           GOMEMLIMIT: '3000MiB'
           NODE_OPTIONS: --max-old-space-size=4608
         run: pnpm run gulp vscode-web-min
-      - name: Validate separate loopback sites and disabled-runner recovery
+      - name: Validate Chromium execution or unsupported-browser fallback and recovery
         env:
           ENGINE: ${{ matrix.engine }}
         run: |
+          set -euo pipefail
           work="$RUNNER_TEMP/tmc-compatibility"
           mkdir -m 700 "$work"
           printf '127.0.0.1 tmc-app.test tmc-runner.test\n' | sudo tee -a /etc/hosts >/dev/null

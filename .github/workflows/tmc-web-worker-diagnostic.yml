@@ -1,10 +1,6 @@
 name: TMC isolated worker startup diagnostic
 on:
-  pull_request:
-    branches: [web-migration]
-    paths:
-      - '.github/workflows/tmc-web-worker-diagnostic.yml'
-      - 'scripts/tmc-browser-diagnostics/frame-worker-probe.mts'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

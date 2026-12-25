@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { lookup } from 'node:dns/promises';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium, devices, expect, firefox, webkit } from '@playwright/test';
 import { checkProjects } from '../tmc-python/workbench.mts';
@@ -12,8 +13,9 @@ import { rehearse } from './rehearse.mts';
 const [, , root, certificate, key, mode, ...extra] = process.argv;
 const mobile = mode === '--mobile';
 const otherBrowser = mode === '--firefox' ? firefox : mode === '--webkit' ? webkit : undefined;
-if (!root || !certificate || !key || (mode && !mobile && !otherBrowser) || extra.length) {
-	throw new Error('Usage: node scripts/tmc-release/test.mts <release-directory> <local-certificate> <local-key> [--mobile|--firefox|--webkit]');
+const channel = mode === '--chrome' ? 'chrome' : mode === '--msedge' ? 'msedge' : undefined;
+if (!root || !certificate || !key || (mode && !mobile && !otherBrowser && !channel) || extra.length) {
+	throw new Error('Usage: node scripts/tmc-release/test.mts <release-directory> <local-certificate> <local-key> [--mobile|--chrome|--msedge|--firefox|--webkit]');
 }
 const { appOrigin, runnerOrigin, chromiumArgs, server } = await rehearse(resolve(root), certificate, key);
 const sites = [appOrigin, runnerOrigin].filter((origin): origin is string => Boolean(origin));
@@ -28,7 +30,8 @@ try {
 		}
 	}
 	const browser = otherBrowser ? await otherBrowser.launch() : await chromium.launch({
-		executablePath: process.env.TMC_CHROMIUM,
+		channel,
+		executablePath: channel ? undefined : process.env.TMC_CHROMIUM,
 		args: chromiumArgs,
 	});
 	try {
@@ -44,6 +47,7 @@ try {
 		const errors: string[] = [];
 		let runnerHeaders: Record<string, string> | undefined;
 		let runnerRequests = 0;
+		let runtimeRequests = 0;
 		if (otherBrowser) {
 			page.on('requestfailed', request => {
 				const url = new URL(request.url());
@@ -106,6 +110,9 @@ try {
 			if (url.origin === runnerOrigin) {
 				runnerRequests++;
 			}
+			if (url.origin === appOrigin && url.pathname.startsWith('/tmc-python/')) {
+				runtimeRequests++;
+			}
 			if (url.pathname.endsWith('.whl')) {
 				expect(url.origin).toBe(appOrigin);
 				wheels.add(url.pathname);
@@ -126,10 +133,11 @@ try {
 		expect(appResponse?.headers()['content-security-policy']).toContain('require-trusted-types-for \'script\'');
 		await page.locator('.monaco-workbench').waitFor({ timeout: 90000 });
 		expect(await page.evaluate(() => isSecureContext && crossOriginIsolated)).toBe(true);
-		const capabilities = await page.evaluate(() => ({
-			trustedTypes: Boolean((window as Window & { trustedTypes?: unknown }).trustedTypes),
-			wasmSuspending: Object.hasOwn(WebAssembly, 'Suspending'),
-		}));
+		if (channel) {
+			const userAgent = await page.evaluate(() => navigator.userAgent);
+			expect(userAgent).toMatch(/Chrome\//);
+			expect(/\bEdg\//.test(userAgent)).toBe(channel === 'msedge');
+		}
 		const entry = '/out/vs/workbench/workbench.web.main.internal.js';
 		const fixture = { version: 1, title: 'Local HTTPS lesson', objective: 'Calculate a number.', steps: [{
 			title: 'Calculate', instruction: 'Run the draft.', check: 'Check the number.', code: 'print(6 * 7)',
@@ -156,6 +164,16 @@ try {
 			await project.getByRole('button', { name: 'Manage local-https.tmc.json', exact: true }).click();
 			await page.locator('.quick-input-widget:visible').getByText('Open as Lesson', { exact: true }).click();
 			await expect(page.locator('.tmc-lesson:visible').getByRole('heading', { name: fixture.title, exact: true })).toBeVisible();
+			const backup = page.waitForEvent('download');
+			await project.getByRole('button', { name: 'Export ZIP', exact: true }).click();
+			const archive = await (await backup).path();
+			await project.getByRole('button', { name: 'Close Project', exact: true }).click();
+			const restore = page.waitForEvent('filechooser');
+			await project.getByRole('button', { name: 'Restore ZIP', exact: true }).click();
+			await (await restore).setFiles({ name: 'project.zip', mimeType: 'application/zip', buffer: await readFile(archive) });
+			await expect(project.getByRole('button', { name: 'Manage local-https.tmc.json', exact: true })).toBeVisible();
+			await project.getByRole('button', { name: 'Manage local-https.tmc.json', exact: true }).click();
+			await page.locator('.quick-input-widget:visible').getByText('Open as Lesson', { exact: true }).click();
 			await project.getByRole('button', { name: 'Close Project', exact: true }).click();
 		} else {
 			await page.evaluate(async ({ entry, fixture }) => {
@@ -219,9 +237,7 @@ try {
 			console.log('The lesson stayed open during a simulated IndexedDB quota error and saved after storage recovered');
 		}
 		const run = lesson.getByRole('button', { name: 'Run', exact: true });
-		// Verify the existing fail-closed capability gate on alternate engines that lack a prerequisite.
-		const canUseRunner = !otherBrowser || (capabilities.trustedTypes && capabilities.wasmSuspending);
-		if (runnerOrigin && canUseRunner) {
+		if (runnerOrigin && !otherBrowser) {
 			const status = lesson.getByRole('status', { name: 'Python runtime status', exact: true });
 			await expect(status).toHaveText('Python unavailable. Reset to retry.', { timeout: 90000 });
 			expect(runnerHeaders).toBeUndefined();
@@ -253,8 +269,14 @@ try {
 			await expect(lesson.getByRole('button', { name: 'Reset Python', exact: true })).toHaveCount(0);
 			expect(runnerRequests).toBe(0);
 			expect(runnerHeaders).toBeUndefined();
+			expect(runtimeRequests).toBe(0);
 			if (runnerOrigin) {
-				console.log('Configured Python stayed disabled because the browser lacks a prerequisite:', capabilities);
+				await expect(page.locator(`iframe[src="${runnerOrigin}/"]`)).toHaveCount(0);
+			}
+			if (otherBrowser) {
+				await expect(lesson.getByRole('status', { name: 'Python runtime status', exact: true }))
+					.toContainText('Python execution is unavailable in this browser.', { timeout: 5000 });
+				console.log('Verified compatibility message, disabled Python, and project ZIP recovery');
 			} else {
 				console.log('Verified that Python stays disabled without a configured runner');
 			}
@@ -262,7 +284,7 @@ try {
 		expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 		expect(errors).toEqual([]);
 		expect([...unexpected]).toEqual([]);
-		console.log(`Verified isolated HTTPS workbench on ${(otherBrowser ?? chromium).name()} ${browser.version()} and absence of outbound requests, sockets and service workers`);
+		console.log(`Verified isolated HTTPS workbench on ${channel ?? (otherBrowser ?? chromium).name()} ${browser.version()} and absence of outbound requests, sockets and service workers`);
 	} finally {
 		await browser.close();
 	}

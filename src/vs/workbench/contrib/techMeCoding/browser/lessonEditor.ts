@@ -331,6 +331,8 @@ export class LessonEditor extends EditorPane {
 			this.controls.add(this.execution.onDidChange(refresh));
 			this.execution.prepare();
 			refresh();
+		} else if (this.execution.compatibilityMessage) {
+			dom.append(actions, dom.$('p', { role: 'status', 'aria-label': localize('pythonStatus', "Python runtime status") }, this.execution.compatibilityMessage));
 		}
 		const openDraft = dom.append(actions, dom.$('button', { type: 'button' }, localize('openPythonDraft', "Open Draft in Python Editor")));
 		this.controls.add(dom.addDisposableListener(openDraft, 'click', async () => {
