@@ -131,6 +131,7 @@ allowBuilds:
   utf-8-validate@5.0.10: true
   windows-foreground-love@0.6.1: true
 overrides:
+  '@vscode/sqlite3@5.1.12-vscode>tar': 8.0.2
   'katex@<0.18.2': 0.18.10
   '@modelcontextprotocol/sdk@1': 1.32.2
   body-parser@2: 2.4.0
@@ -161,4 +162,5 @@ packageExtensions:
     dependencies:
       '@microsoft/applicationinsights-common': ^3.3.4
 patchedDependencies:
+  '@vscode/sqlite3@5.1.12-vscode': build/npm/patches/vscode-sqlite3-tar8.patch
   foundry-local-sdk: build/npm/patches/foundry-local-sdk.patch
