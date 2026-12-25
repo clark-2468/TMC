@@ -1,0 +1,48 @@
+name: TMC isolated worker startup diagnostic
+on:
+  pull_request:
+    branches: [web-migration]
+    paths:
+      - '.github/workflows/tmc-web-worker-diagnostic.yml'
+      - 'scripts/tmc-browser-diagnostics/frame-worker-probe.mts'
+permissions:
+  contents: read
+concurrency:
+  group: tmc-worker-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    if: github.repository == 'clark-2468/TMC' && github.event.repository.private == false
+    name: Isolated worker probe (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      PNPM_CONFIG_FROZEN_LOCKFILE: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-pnpm
+      - name: Run loopback-only startup diagnostic
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec playwright install --with-deps "$ENGINE"
+          pnpm exec tsc --noEmit --skipLibCheck --strict --target es2023 --module nodenext --allowImportingTsExtensions --types node scripts/tmc-browser-diagnostics/frame-worker-probe.mts
+          printf '127.0.0.1 tmc-app.test tmc-runner.test\n' | sudo tee -a /etc/hosts >/dev/null
+          umask 077
+          openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
+            -subj /CN=tmc-app.test -addext subjectAltName=DNS:tmc-app.test,DNS:tmc-runner.test \
+            -keyout "$RUNNER_TEMP/probe.key" -out "$RUNNER_TEMP/probe.crt"
+          node scripts/tmc-browser-diagnostics/frame-worker-probe.mts "$ENGINE" "$RUNNER_TEMP/probe.crt" "$RUNNER_TEMP/probe.key"
