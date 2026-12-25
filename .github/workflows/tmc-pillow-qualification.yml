@@ -1,0 +1,92 @@
+name: TMC Pillow WASM qualification
+
+on:
+  pull_request:
+    branches: [web-migration]
+    paths:
+      - '.github/workflows/tmc-pillow-qualification.yml'
+      - 'scripts/tmc-pillow/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tmc-pillow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'clark-2468/TMC' && github.event.repository.private == false
+    name: Clean experimental wheel ${{ matrix.replica }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [a, b]
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      PNPM_CONFIG_FROZEN_LOCKFILE: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14.2'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-pnpm
+      - name: Prepare the frozen TMC scientific harness
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build, inspect and exercise the experimental wheel
+        run: |
+          evidence="$RUNNER_TEMP/tmc-pillow-evidence"
+          work="$RUNNER_TEMP/tmc-pillow"
+          mkdir "$evidence"
+          bash scripts/tmc-pillow/build.sh "$work"
+          wheel="$work/wheels/pillow-13.0.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
+          python scripts/tmc-pillow/inspect-wheel.py "$wheel" | tee "$evidence/wheel.json"
+          test -s "$work/sdk.sha256"
+          cp "$work/sdk.sha256" "$evidence/sdk.sha256"
+          {
+            git rev-parse HEAD HEAD^{tree}
+            printf '%s\n' "${ImageOS:?}" "${ImageVersion:?}"
+            python --version
+            node --version
+            cmake --version | head -n 1
+            make --version | head -n 1
+            sha256sum scripts/tmc-pillow/{requirements.txt,constraints.txt,pillow-imagemath.patch}
+          } > "$evidence/environment.txt"
+          node scripts/tmc-pillow/scientific.mts "$wheel" | tee "$evidence/scientific.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pillow-evidence-${{ github.run_attempt }}-${{ matrix.replica }}
+          path: |
+            ${{ runner.temp }}/tmc-pillow-evidence/wheel.json
+            ${{ runner.temp }}/tmc-pillow-evidence/sdk.sha256
+            ${{ runner.temp }}/tmc-pillow-evidence/environment.txt
+            ${{ runner.temp }}/tmc-pillow-evidence/scientific.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  compare:
+    name: Compare independent Pillow builds
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: pillow-evidence-${{ github.run_attempt }}-*
+          path: evidence
+      - name: Require matching wheel, SDK, environment and scientific evidence
+        run: |
+          a="evidence/pillow-evidence-$GITHUB_RUN_ATTEMPT-a"
+          b="evidence/pillow-evidence-$GITHUB_RUN_ATTEMPT-b"
+          for name in wheel.json sdk.sha256 environment.txt scientific.txt; do
+            cmp "$a/$name" "$b/$name"
+          done
+          cat "$a/wheel.json" "$a/sdk.sha256" "$a/environment.txt" "$a/scientific.txt"
