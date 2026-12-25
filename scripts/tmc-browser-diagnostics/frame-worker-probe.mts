@@ -3,7 +3,9 @@
 import { lookup } from 'node:dns/promises';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:https';
+import type { AddressInfo } from 'node:net';
 import { chromium, webkit } from '@playwright/test';
 import { loadAssets } from '../tmc-python/assets.mts';
 import { runnerDocument } from '../tmc-python/server.mts';
@@ -67,32 +69,60 @@ const server = createServer({ cert: await readFile(certPath), key: await readFil
 });
 server.on('upgrade', (_request, socket) => socket.destroy());
 
+let proxyRequests = 0;
+const denyProxy = createHttpServer((_request, response) => {
+	proxyRequests++;
+	response.writeHead(403).end();
+});
+denyProxy.on('connect', (_request, socket) => {
+	proxyRequests++;
+	socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+});
+
 try {
 	await once(server.listen(Number(app.port), '127.0.0.1'), 'listening');
+	await once(denyProxy.listen(0, '127.0.0.1'), 'listening');
+	const proxy = {
+		server: 'http://127.0.0.1:' + (denyProxy.address() as AddressInfo).port,
+		bypass: [app.hostname, runner.hostname].join(','),
+	};
 	const browser = await (engine === 'webkit' ? webkit : chromium).launch();
 	try {
-		for (const [mode, nativeBlobRouting] of [
+		for (const [mode, noInterception] of [
 			['minimal', false], ['runtime', false], ...engine === 'webkit' ? [['minimal', true], ['runtime', true]] : [],
 		] as [string, boolean][]) {
-			const context = await browser.newContext({ ignoreHTTPSErrors: true });
+			const proxyBefore = proxyRequests;
+			const context = await browser.newContext({ ignoreHTTPSErrors: true, proxy: noInterception ? proxy : undefined });
 			try {
 				const outside: string[] = [];
 				const opaqueBlob: string[] = [];
 				const isOpaqueBlob = (url: URL) => /^blob:null\/[0-9a-f-]+$/i.test(url.href);
-				// WebKit can expose a local blob as xhr. Compare native handling with interception.
-				await context.route(url => !nativeBlobRouting || !isOpaqueBlob(url), async route => {
-					const url = new URL(route.request().url());
-					if (url.origin === app.origin || url.origin === runner.origin) {
-						await route.continue();
-					} else if (route.request().method() === 'GET' && isOpaqueBlob(url)) {
-						opaqueBlob.push(route.request().resourceType());
-						await route.abort();
-					} else {
-						outside.push(url.protocol + ' ' + url.origin);
-						await route.abort();
-					}
-				});
+				// The proxy control turns off Playwright interception entirely. It still denies external transport.
+				if (!noInterception) {
+					await context.route('**/*', async route => {
+						const url = new URL(route.request().url());
+						if (url.origin === app.origin || url.origin === runner.origin) {
+							await route.continue();
+						} else if (route.request().method() === 'GET' && isOpaqueBlob(url)) {
+							opaqueBlob.push(route.request().resourceType());
+							await route.abort();
+						} else {
+							outside.push(url.protocol + ' ' + url.origin);
+							await route.abort();
+						}
+					});
+				}
 				const page = await context.newPage();
+				if (noInterception) {
+					page.on('request', request => {
+						const url = new URL(request.url());
+						if (isOpaqueBlob(url)) {
+							opaqueBlob.push(request.resourceType());
+						} else if (['https:', 'http:'].includes(url.protocol) && url.origin !== app.origin && url.origin !== runner.origin) {
+							outside.push(url.protocol + ' ' + url.origin);
+						}
+					});
+				}
 				const frameUrl = runner.origin + '/' + mode;
 				const diagnostic: string[] = [];
 				page.on('console', message => {
@@ -183,8 +213,8 @@ try {
 						document.body.append(frame);
 					});
 				}, { frameUrl, mode, keys: Array.from(assets.keys()) });
-				console.log(JSON.stringify({ engine, version: browser.version(), mode, nativeBlobRouting, opaqueBlob, outside, result, diagnostic }));
-				if (outside.length) {
+				console.log(JSON.stringify({ engine, version: browser.version(), mode, noInterception, opaqueBlob, outside, proxyDenied: proxyRequests - proxyBefore, result, diagnostic }));
+				if (outside.length || proxyRequests !== proxyBefore) {
 					throw new Error('Unexpected outbound probe requests: ' + outside.join(', '));
 				}
 				if (engine === 'chromium' && (result as { outcome: string }).outcome !== (mode === 'minimal' ? 'minimal' : 'ready')) {
@@ -198,5 +228,6 @@ try {
 		await browser.close();
 	}
 } finally {
+	denyProxy.close();
 	server.close();
 }
