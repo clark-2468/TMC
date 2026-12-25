@@ -119,11 +119,11 @@ try {
 				await route.abort();
 			}
 		});
-		const document = await page.goto(appOrigin, { timeout: 90000 });
-		expect(document?.status()).toBe(200);
-		expect(document?.headers()['cross-origin-opener-policy']).toBe('same-origin');
-		expect(document?.headers()['cross-origin-embedder-policy']).toBe('require-corp');
-		expect(document?.headers()['content-security-policy']).toContain('require-trusted-types-for \'script\'');
+		const appResponse = await page.goto(appOrigin, { timeout: 90000 });
+		expect(appResponse?.status()).toBe(200);
+		expect(appResponse?.headers()['cross-origin-opener-policy']).toBe('same-origin');
+		expect(appResponse?.headers()['cross-origin-embedder-policy']).toBe('require-corp');
+		expect(appResponse?.headers()['content-security-policy']).toContain('require-trusted-types-for \'script\'');
 		await page.locator('.monaco-workbench').waitFor({ timeout: 90000 });
 		expect(await page.evaluate(() => isSecureContext && crossOriginIsolated)).toBe(true);
 		const capabilities = await page.evaluate(() => ({
