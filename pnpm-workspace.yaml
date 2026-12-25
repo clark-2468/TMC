@@ -131,6 +131,7 @@ allowBuilds:
   utf-8-validate@5.0.10: true
   windows-foreground-love@0.6.1: true
 overrides:
+  'katex@<0.18.2': 0.18.10
   '@modelcontextprotocol/sdk@1': 1.32.2
   body-parser@2: 2.4.0
   '@gulp-sourcemaps/identity-map@2.0.1>postcss': 8.5.26
