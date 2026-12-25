@@ -80,6 +80,7 @@ patch = Path(sys.argv[1])
 assert sha256(patch.read_bytes()).hexdigest() == "3312f0ec2d4f58d45dc7a8a71e7b87530ad21b2da7def0e07f098878d9f61001"
 shutil.copyfile(patch, pillow_path.parent / patch.name)
 pillow["source"].setdefault("patches", []).append(patch.name)
+pillow["build"]["ldflags"] += " -Wl,--trace"
 with pillow_path.open("w") as output:
     yaml.dump(pillow, output)
 
@@ -94,7 +95,7 @@ webp["source"]["sha256"] = "93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f4
 with webp_path.open("w") as output:
     yaml.dump(webp, output)
 PY
-pyodide build-recipes Pillow --install --install-dir "$work/wheels" --skip-emscripten-install
+pyodide build-recipes Pillow --install --install-dir "$work/wheels" --log-dir "$work/build-logs" --skip-emscripten-install
 mapfile -t sources < <(find packages/Pillow -type f -name _imagingmath.c)
 test "${#sources[@]}" = 1
 printf '%s  %s\n' d697d3af7939a965bd9d1d8778b4e5a65d9393cbaa9b74f8146e1f6a3de7d1dc "${sources[0]}" | sha256sum --check --status

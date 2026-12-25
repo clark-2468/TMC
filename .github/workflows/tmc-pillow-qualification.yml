@@ -19,7 +19,7 @@ jobs:
     if: github.repository == 'clark-2468/TMC' && github.event.repository.private == false
     name: Clean experimental wheel ${{ matrix.replica }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +50,8 @@ jobs:
           bash scripts/tmc-pillow/build.sh "$work"
           wheel="$work/wheels/pillow-13.0.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
           python scripts/tmc-pillow/inspect-wheel.py "$wheel" | tee "$evidence/wheel.json"
+          python scripts/tmc-pillow/linkage.py "$work" > "$evidence/linkage.json"
+          cat "$evidence/linkage.json"
           test -s "$work/sdk.sha256"
           cp "$work/sdk.sha256" "$evidence/sdk.sha256"
           {
@@ -69,9 +71,22 @@ jobs:
             ${{ runner.temp }}/tmc-pillow-evidence/wheel.json
             ${{ runner.temp }}/tmc-pillow-evidence/sdk.sha256
             ${{ runner.temp }}/tmc-pillow-evidence/environment.txt
+            ${{ runner.temp }}/tmc-pillow-evidence/linkage.json
             ${{ runner.temp }}/tmc-pillow-evidence/scientific.txt
           if-no-files-found: error
           retention-days: 1
+      - name: Rehearse browser packaging with the matched experimental wheel
+        if: matrix.replica == 'b'
+        env:
+          GOMAXPROCS: '2'
+          GOMEMLIMIT: '3000MiB'
+          NODE_OPTIONS: --max-old-space-size=4608
+        run: |
+          work="$RUNNER_TEMP/tmc-pillow"
+          wheel="$work/wheels/pillow-13.0.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl"
+          # Leave the independently built wheel and evidence, reclaim only disposable build trees.
+          rm -rf -- "$work/recipes" "$work/builder" "$work/emsdk" "$work/venv" "$work/wheelhouse"
+          bash scripts/tmc-pillow/packaged.sh "$wheel" "$RUNNER_TEMP/tmc-pillow-packaged"
 
   compare:
     name: Compare independent Pillow builds
@@ -87,7 +102,7 @@ jobs:
         run: |
           a="evidence/pillow-evidence-$GITHUB_RUN_ATTEMPT-a"
           b="evidence/pillow-evidence-$GITHUB_RUN_ATTEMPT-b"
-          for name in wheel.json sdk.sha256 environment.txt scientific.txt; do
+          for name in wheel.json sdk.sha256 environment.txt scientific.txt linkage.json; do
             cmp "$a/$name" "$b/$name"
           done
-          cat "$a/wheel.json" "$a/sdk.sha256" "$a/environment.txt" "$a/scientific.txt"
+          cat "$a/wheel.json" "$a/sdk.sha256" "$a/environment.txt" "$a/scientific.txt" "$a/linkage.json"
