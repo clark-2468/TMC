@@ -43,6 +43,7 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Build, inspect and exercise the experimental wheel
         run: |
+          set -euo pipefail
           evidence="$RUNNER_TEMP/tmc-pillow-evidence"
           work="$RUNNER_TEMP/tmc-pillow"
           mkdir "$evidence"
@@ -56,8 +57,8 @@ jobs:
             printf '%s\n' "${ImageOS:?}" "${ImageVersion:?}"
             python --version
             node --version
-            cmake --version | head -n 1
-            make --version | head -n 1
+            cmake --version | sed -n '1p'
+            make --version | sed -n '1p'
             sha256sum scripts/tmc-pillow/{requirements.txt,constraints.txt,pillow-imagemath.patch}
           } > "$evidence/environment.txt"
           node scripts/tmc-pillow/scientific.mts "$wheel" | tee "$evidence/scientific.txt"
