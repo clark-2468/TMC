@@ -27,7 +27,21 @@ Compared TTF bytes with the recipe-pinned Matplotlib sdist (SHA-256 `2299372c19d
 | DejaVu 2.35 | 14 | Source bytes and LICENSE_DEJAVU match. Preserve Bitstream and Arev terms. |
 | STIX 1.0.0 | 17 | Source bytes and LICENSE_STIX match. Preserve the supplied terms. |
 | BaKoMa Computer Modern 1.1/12-Nov-94 | 7 | Source bytes match. [LICENSE_BAKOMA](https://github.com/matplotlib/matplotlib/blob/v3.10.8/LICENSE/LICENSE_BAKOMA) SHA-256 `93adb2b53c02b7ce06b26bff41358c21248f42fed287b633ec4c31038377cdbb` is absent as a separate wheel notice. Account for copyright, author, permission and any modification terms in both packages. |
-| Humor Sans 2.9 28/3/09 | 1 | Byte match to the [recipe extra](https://github.com/pyodide/pyodide-recipes/tree/fc8587207ecbf0fb54305d5da25ab7ed70f126d3/packages/matplotlib/extras) named Humor-Sans-1.0.ttf. No licence in name fields 13/14 or identified standalone notice. Obtain an applicable grant or an authorised replacement before redistribution. |
+| Humor Sans 2.9 28/3/09 | 1 | Byte match to the [recipe extra](https://github.com/pyodide/pyodide-recipes/tree/fc8587207ecbf0fb54305d5da25ab7ed70f126d3/packages/matplotlib/extras) named Humor-Sans-1.0.ttf. No licence in name fields 13/14 or identified standalone notice. See the matching Debian OFL record below. Owner review of the grant and notice remains open. |
+
+### Humor Sans licence evidence
+
+The [Debian source package](https://deb.debian.org/debian/pool/main/f/fonts-humor-sans/fonts-humor-sans_1.0-4.dsc) and [binary package](https://deb.debian.org/debian/pool/main/f/fonts-humor-sans/fonts-humor-sans_1.0-4_all.deb) both contain the exact wheel font. The source and binary copyright files also agree. The Debian TTF stanza credits Michael Ciuffo (2009), specifies SIL Open Font License 1.1 and reserves the name Humor-Sans. This is distribution-level evidence for identical bytes. The original tarball contains only the font. Its embedded copyright names “Randall Munroe's biggest fan”, and the original publisher page was inaccessible at review. Confirm the attribution and grant before approval.
+
+For an approved unchanged font, preserve the applicable copyright, reserved name and full OFL text in both packages. Do not substitute the separate Debian packaging licence. Review any modifications against the reserved-name restriction. No font or notice was added to a release.
+
+| [Debian pool](https://deb.debian.org/debian/pool/main/f/fonts-humor-sans/) input or member | SHA-256 |
+| --- | --- |
+| fonts-humor-sans_1.0.orig.tar.gz | `43532c242d4c7a428698d6cae4b9e0c8920656cdcacfa55d76f53eb97a71b629` |
+| fonts-humor-sans_1.0-4.debian.tar.xz | `a9130cf610c69933117b035516a9de0c5d6d36efe9a7500644657b6e3a2a4b29` |
+| fonts-humor-sans_1.0-4_all.deb | `84bd0c40b65dc345e05396a4ffb64282c14fbbb6e7079126eeabc92bd9fe7311` |
+| Humor-Sans.ttf in both packages and the [wheel inventory](validation/phase-7-scientific-native.tsv) | `2ded6a27448c9ed30aaff177744e2bcf1e52e0aab018b2a8be64565df633318f` |
+| debian/copyright and usr/share/doc/fonts-humor-sans/copyright | `03e0c5cf217ed151241c447057ebefdcd4684ad466e127835fc1fd628e6e28dc` |
 
 ## Numerical dependencies
 
@@ -45,6 +59,20 @@ Reconcile [OpenBLAS](https://github.com/OpenMathLib/OpenBLAS/blob/v0.3.31/LICENS
 **NumPy 2.4.6** contains 13 WASM modules and two static archives, libnpymath.a and libnpyrandom.a. The recipe permits a build without BLAS. Its lapack_lite notice and lack of a declared OpenBLAS dependency leave static linkage open. Distinguish shipped archives from active runtime objects. Check bundled numerical, FFT and random implementations using the exact notice paths in the report.
 
 **Remaining scope.** pandas (45), scikit-learn (69), contourpy (1) and kiwisolver (1) declare no needed libraries. Map statically included objects and SDK imports, including the scikit-learn SVM components and LIBLINEAR notice. The other 13 wheels yielded no standalone WASM, ar or recognised font files. Embedded data and transitive attribution remain open across all groups. Recheck changed artefacts and new advisories before clearance.
+
+### OpenBLAS notice provenance
+
+The [0.3.31 source archive](https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.31/OpenBLAS-0.3.31.tar.gz) matches the recipe SHA-256 `6dd2a63ac9d32643b7cc636eab57bf4e57d0ed1fff926dfbc5d3d97f2d2be3a6`. These are source notice fingerprints. Use the object map to determine which texts accompany the final library.
+
+| Archive member relative to OpenBLAS-0.3.31 | SHA-256 |
+| --- | --- |
+| LICENSE | `190b5a9c8d9723fe958ad33916bd7346d96fab3c5ea90832bb02d854f620fcff` |
+| lapack-netlib/LICENSE | `978539245c405775bf347b1256c36df4daf8b69a64b099e94b1d53742201621e` |
+| reference/LICENSE, ctest/LICENSE and test/LICENSE (same reference BLAS credit request) | `c1ceeff23f242ddac805ba9d332f58b559454ec00447e65540c0e818f7de69da` |
+| lapack-netlib/LAPACKE/LICENSE (recipe disables LAPACKE) | `871f415ebd2fd06c7ab8cc3c0016aa2d26b918622345116e2d0c740b688d4843` |
+| relapack/LICENSE (inclusion unverified) | `abd17b9664b38cfab093e7cca625ac08d3a686fc63142ea58c27bae15969dd3a` |
+
+The separate libf2c recipe uses CLAPACK 3.2.1, seven patches and a replacement make.inc. Both the archive URL and Netlib returned HTTP 403. The unresolved input is clapack.tgz SHA-256 `6dc4c382164beec8aaed8fd2acc36ad24232c406eda6db462bd4c41d5e455fac`. Verify F2CLIBS notices and the linked subset from that exact input before selecting texts.
 
 ## Offline reproduction
 
