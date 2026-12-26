@@ -1,0 +1,25 @@
+_abc _ast _asyncio _bisect _blake2 _bz2 _codecs _codecs_cn _codecs_hk _codecs_iso2022 _codecs_jp _codecs_kr _codecs_tw _collections _contextvars _csv _ctypes _datetime _decimal _elementtree _functools _heapq _hmac _imp _io _json _locale _lsprof _lzma _md5 _multibytecodec _opcode _operator _pickle _posixsubprocess _pyodide_core _queue _random _remote_debugging _sha1 _sha2 _sha3 _signal _socket _sqlite3 _sre _stat _statistics _string _struct _suggestions _symtable _sysconfig _testbuffer _testcapi _testclinic _testclinic_limited _testinternalcapi _testlimitedcapi _thread _tokenize _tracemalloc _types _typing _warnings _weakref _xxtestfuzz _zoneinfo _zstd array atexit binascii builtins cmath errno faulthandler fcntl gc itertools marshal math mmap posix pyexpat select sys termios time unicodedata xxsubtype zlib
+pyexpat built-in
+_decimal built-in
+_ctypes built-in
+_elementtree built-in
+_sha2 built-in
+_sha3 built-in
+_md5 built-in
+_blake2 built-in
+_sha1 built-in
+_hashlib -
+_uuid -
+_ssl /lib/python314.zip/_ssl.py
+_tkinter -
+_dbm -
+_gdbm -
+_curses -
+_pydecimal -
+_zoneinfo built-in
+_hmac built-in
+math built-in
+_remote_debugging built-in
+expat_2.7.3 [('sizeof(XML_Char)', 1), ('sizeof(XML_LChar)', 1), ('XML_DTD', 0), ('XML_CONTEXT_BYTES', 1024), ('XML_NS', 0), ('XML_BLAP_MAX_AMP', 100), ('XML_BLAP_ACT_THRES', 8388608), ('XML_GE', 0), ('XML_AT_MAX_AMP', 100), ('XML_AT_ACT_THRES', 67108864)]
+2.5.1
+Phase 7 _ctypes
