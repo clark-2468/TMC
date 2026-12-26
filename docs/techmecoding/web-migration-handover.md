@@ -79,6 +79,8 @@ Pyodide 314.0.8 release `f37a18559ae11c5f371beb1c9462a13a663fc461`, CPython 3.14
 
 ### Scientific wheels and fonts
 
+See the [Phase 7 verified member inventory and independent Matplotlib FreeType hold](web-phase-7-scientific-native.md) for subsequent evidence. The table below records the earlier listing.
+
 [Authoritative 21-wheel inventory](web-scientific-python.md#inventory) records versions, sources and example licences. The retained Phase 6 package's read-only ZIP listing identified the following native-named members. All seven native distributions below come from Pyodide. The configured science run loaded all 21 distributions. Loading does not establish which native functions ran. The linked inventory gives the per-wheel notice paths. Transitive licences, patch sets and advisory status remain open unless explicitly resolved below. Confirm the final exact wheel digests and recipe graph before selecting notices.
 
 | Distribution | Observed native or bundled content | Remaining verification |
@@ -87,7 +89,7 @@ Pyodide 314.0.8 release `f37a18559ae11c5f371beb1c9462a13a663fc461`, CPython 3.14
 | pandas 3.0.2 and scikit-learn 1.8.0 | 45 and 69 native-named files. | Map code, SDK imports, vendoring, licences and applicability on exact final members. |
 | Matplotlib 3.10.8 | Eight native-named files and 39 packaged font files. Uses Pillow. | Map exact graphics/codecs/fonts independently of Pillow, including FreeType if separately embedded. |
 | contourpy 1.3.3 and kiwisolver 1.5.0 | One native-named file each. | Resolve build graph, runtime code, notice and advisory applicability. |
-| Remaining 13 distributions | cycler 0.12.1, et-xmlfile 2.0.0, fonttools 4.62.1, joblib 1.5.3, mpmath 1.4.1, openpyxl 3.1.5, packaging 26.1, pyparsing 3.3.2, python-dateutil 2.9.0.post0, pytz 2026.1.post1, six 1.17.0, SymPy 1.14.1, threadpoolctl 3.6.0. | No native-named members or standalone font files in retained listing. Still verify embedded content, wheel notices and shipped graph. |
+| Remaining 13 distributions | cycler 0.12.1, et-xmlfile 2.0.0, fonttools 4.62.1, joblib 1.5.3, mpmath 1.4.1, openpyxl 3.1.5, packaging 26.1, pyparsing 3.3.2, python-dateutil 2.9.0.post0, pytz 2026.1.post1, six 1.17.0, SymPy 1.14.0, threadpoolctl 3.6.0. | No native-named members or standalone font files in retained listing. Still verify embedded content, wheel notices and shipped graph. |
 
 Keep the independent semver investigation separate. The annex also retains the historical npm advisory-path inventory. Review actual bundled npm/extension paths and avoid assuming that desktop findings apply to the static package or that no package result implies clearance.
 
