@@ -2,6 +2,51 @@
 
 [Handover and unified inventory](web-migration-handover.md). Offline provenance evidence for review. Distribution clearance remains open.
 
+## Verified comparison record
+
+[Run 51853757710, comparison job](https://github.com/clark-2468/TMC/actions/runs/51853757710/job/160316185409) on the historical #54 trial. The following excerpt preserves the wheel report, SDK downloads, tested commit and tree, environment, recipe hashes and scientific checks with log timestamps removed. Both JSON reports under “Exact #54 bundle, linkage and notice inputs” match the corresponding output byte for byte. Earlier proposals and “not built” statements below describe prior checkpoints. Use the handover for current decisions.
+
+```text
+{
+  "bytes": 1074118,
+  "file": "pillow-13.0.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+  "license": "MIT-CMU",
+  "native_digests": {
+    "PIL/_imaging.cpython-314-wasm32-emscripten.so": "109b5c073b57117863326ed895969cd83e8d432336beb3c82ee95c21f2bcc36e",
+    "PIL/_imagingft.cpython-314-wasm32-emscripten.so": "05f3e6f8fd356030607aa4b838bf419884d3abe97a48371a868bf7769ec760b5",
+    "PIL/_imagingmath.cpython-314-wasm32-emscripten.so": "83b0d5f9949b48f4ab74dc6d1023eab1b0a71a2311e92e61c45a3f41eeaeb585",
+    "PIL/_imagingmorph.cpython-314-wasm32-emscripten.so": "334f9ff4de2ef570ccbb95cf1b41ab76f3ba9c3bfa458dc7a97affda579e9273",
+    "PIL/_imagingtk.cpython-314-wasm32-emscripten.so": "1c78ccb19abe610662475f511760a18c21b42c18c04e6a32da112567372cd2b6",
+    "PIL/_webp.cpython-314-wasm32-emscripten.so": "a133245fdc1a6769a5d5219b6b438e3376f6a6ddbdf8b08e4f452a85405f190f"
+  },
+  "notice_digests": {
+    "pillow-13.0.0.dist-info/licenses/LICENSE": "15181e7363dca9aed78b79bebebc7fde7f1814b8bd311ea3b87ae8ccadfc185b"
+  },
+  "sha256": "dd4efa63f9a6f43162d112b9648c158dc5aec7b310cb0e905e375124ab95f257",
+  "tag": "cp314-cp314-pyemscripten_2026_0_wasm32"
+}
+7ae996db24911edc535cccf069fb8a3ed63e8dac7abe58e758431abfe3255165  ./065bfade0ee2c02138b83cb10049d8be95e146b6-wasm-binaries.tar.xz
+f4cb75bb036f0d0eddf6b79d9596df1aaab9ddccd6a20bf489be5abe9467e84e  ./node-v22.16.0-linux-x64.tar.xz
+383068ffeb6e5b76fd76ad0da158104b420bd001
+804cc4630fc70f15d2aecc90d5d3b9762c0ac22e
+ubuntu24
+20261129.29.1
+Python 3.14.2
+v24.22.1
+cmake version 3.31.6
+GNU Make 4.3
+83abcbaf2370f2a130d42cfbd85cf7b4691d7877504849a8a210ee6f30dc76c8  scripts/tmc-pillow-native/build.sh
+1e1ab27b66c81891bd810512cf1b18599804e3541c00eca2d7e78b43c7c2f5a1  scripts/tmc-pillow-native/ports.py
+cb5b3408010bd556ff95e9603d3347281361883a5255489d4e5b62a1a2c0e1b5  scripts/tmc-pillow-native/prepare-rehearsal.py
+70b22f410f849a3c31db24f363753f7a0545db0a121ad1d1fb0ca4bf33d770f8  scripts/tmc-pillow/requirements.txt
+9c97147001b49bf50cef91be35176c45f06bb287c668d782e4dc8b07ea7d37fe  scripts/tmc-pillow/constraints.txt
+3312f0ec2d4f58d45dc7a8a71e7b87530ad21b2da7def0e07f098878d9f61001  scripts/tmc-pillow/pillow-imagemath.patch
+Loading contourpy, cycler, et-xmlfile, fonttools, joblib, kiwisolver, matplotlib, mpmath, numpy, openpyxl, packaging, pandas, pillow, pyparsing, python-dateutil, pytz, scikit-learn, scipy, six, sympy, threadpoolctl
+Loaded contourpy, cycler, et-xmlfile, fonttools, joblib, kiwisolver, matplotlib, mpmath, numpy, openpyxl, packaging, pandas, pillow, pyparsing, python-dateutil, pytz, scikit-learn, scipy, six, sympy, threadpoolctl
+Native codec versions: webp=1.6.0, libtiff=4.7.2, jpg=9.0, zlib=1.4, freetype2=2.15.0
+Verified local scientific packages, benign ImageMath, four codecs and Matplotlib image output
+```
+
 # Preliminary native advisory review
 
 Target wheel SHA-256 9c41c1d846f31844ffb7acec0d40ed54b1179afb6133b9ce37613ff300f0cda2. This review uses advisory metadata and commit ancestry. No vulnerable behaviour has been reproduced.
