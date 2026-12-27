@@ -84,6 +84,12 @@ export class LessonEditor extends EditorPane {
 
 	protected override createEditor(parent: HTMLElement): void {
 		this.root = dom.append(parent, dom.$('.tmc-lesson'));
+		// The web workbench cancels bubbling wheel events. Keep native vertical scrolling in Learning Mode.
+		this._register(dom.addDisposableListener(this.root, dom.EventType.WHEEL, (event: WheelEvent) => {
+			if (event.deltaY && !event.ctrlKey && !event.metaKey) {
+				event.stopPropagation();
+			}
+		}, { passive: true }));
 	}
 
 	override async setInput(input: LessonEditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken): Promise<void> {
@@ -183,6 +189,7 @@ export class LessonEditor extends EditorPane {
 			automaticLayout: true,
 			minimap: { enabled: false },
 			scrollBeyondLastLine: false,
+			scrollbar: { alwaysConsumeMouseWheel: false },
 		}, { isSimpleWidget: true }));
 		const draft = input.getDraft(stepIndex, this.modelService, this.languageService);
 		editor.setModel(draft);
