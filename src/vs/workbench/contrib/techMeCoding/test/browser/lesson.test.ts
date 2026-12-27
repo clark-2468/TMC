@@ -5,7 +5,7 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { parseLesson } from '../../browser/lesson.js';
+import { formatGeneratedLesson, parseLesson } from '../../browser/lesson.js';
 import { readRecordedTrace } from '../../browser/recordedPythonTrace.js';
 
 suite('TechMeCoding lesson data', () => {
@@ -16,6 +16,47 @@ suite('TechMeCoding lesson data', () => {
 
 	test('accepts a version 1 lesson without an exercise', () => {
 		assert.deepStrictEqual(parseLesson(lesson), { valid: true, lesson });
+	});
+
+	const part = { token: '[start:stop:step]', kind: 'operator', meaning: 'Select part of a sequence.' };
+	const note = { line: 3, explanation: '<b>Show the slice</b>', syntax: [part] };
+	const annotated = { ...step, code: 'items = [1, 2]\r\n\rprint(items[:1])', lineNotes: [note] };
+
+	test('preserves v2 labels, mixed line endings, blank lines and unannotated steps', () => {
+		const value = { ...lesson, version: 2, steps: [step, annotated] };
+		const result = parseLesson(value);
+		assert.ok(result.valid);
+		assert.deepStrictEqual(JSON.parse(formatGeneratedLesson(result.lesson)!), value);
+		assert.strictEqual(parseLesson({ ...lesson, steps: [annotated] }).valid, false);
+		assert.strictEqual(parseLesson({ ...value, version: 3 }).valid, false);
+	});
+
+	test('reports note and syntax errors even without an animation', () => {
+		const parse = (lineNotes: unknown, code: string | null = annotated.code) =>
+			parseLesson({ ...lesson, version: 2, steps: [{ ...step, ...(code === null ? {} : { code }), lineNotes }] });
+		const reject = (notes: unknown, field: string) => assert.deepStrictEqual(parse(notes),
+			{ valid: false, errorPath: 'steps[0].lineNotes' + field });
+		for (const line of [0, -1, 1.5, 4, '1']) {
+			reject([{ ...note, line }], '[0].line');
+		}
+		reject([note, note], '[1].line');
+		reject(null, '');
+		reject([{ ...note, extra: true }], '[0]');
+		reject([{ ...note, explanation: ' ' }], '[0].explanation');
+		reject([{ ...note, explanation: 'x'.repeat(2001) }], '[0].explanation');
+		reject([{ line: 1, explanation: 'Test' }], '[0].syntax');
+		reject([{ ...note, syntax: Array(31).fill(part) }], '[0].syntax');
+		reject([{ ...note, syntax: [{ ...part, extra: true }] }], '[0].syntax[0]');
+		for (const [key, value] of Object.entries({ kind: 'tag', token: 'x'.repeat(121), meaning: 'x'.repeat(2001) })) {
+			reject([{ ...note, syntax: [{ ...part, [key]: value }] }], '[0].syntax[0].' + key);
+		}
+		for (const code of [null, '', ' ']) {
+			assert.deepStrictEqual(parse([note], code), { valid: false, errorPath: 'steps[0].code' });
+		}
+		assert.strictEqual(parse([]).valid, true);
+		assert.strictEqual(parse([{ ...note, syntax: [] }]).valid, true);
+		const syntax = Array(30).fill({ ...part, token: 'a'.repeat(120), meaning: 'b'.repeat(2000) });
+		assert.strictEqual(parse([{ ...note, explanation: 'c'.repeat(2000), syntax }]).valid, true);
 	});
 
 	test('validates an optional prediction exercise', () => {

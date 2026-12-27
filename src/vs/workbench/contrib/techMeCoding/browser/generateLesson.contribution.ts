@@ -13,13 +13,17 @@ import { IProgressService, ProgressLocation } from '../../../../platform/progres
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { ILanguageModelsService } from '../../chat/common/languageModels.js';
-import { parseLesson } from './lesson.js';
+import { formatGeneratedLesson, parseLesson } from './lesson.js';
 import { pickOpenAIModel, requestOpenAILessonText } from './openAILessonModel.js';
 
 const generationInstructions = [
 	'Create a TechMeCoding lesson for a beginner learning Python. Use British English, explain unfamiliar terms, and give one actionable instruction per step.',
-	'Return a single valid JSON object with only these fields: "version": 1, "title" (max 120 characters), "objective" (max 2,000), and "steps" (1\u201330 objects).',
+	'Return a single valid JSON object with only these fields: "version": 2, "title" (max 120 characters), "objective" (max 2,000), and "steps" (1\u201330 objects).',
 	'Each step has "title" (max 120), "instruction" and "check" (max 2,000 each), and optional "code" (Python text, max 4,000). Required text must be non-empty.',
+	'Ask for a prediction before showing a worked example. Preserve lab references. Use the check for independent practice without revealing the answer.',
+	'For code steps include optional "lineNotes": an array of {"line":1,"explanation":"...","syntax":[{"token":"...","kind":"keyword","meaning":"..."}]}. Omit lineNotes without code.',
+	'Use unique one-based physical line numbers including blank lines. Explain what each line does, why, and how values change. Give 0\u201330 syntax entries per note.',
+	'Use only keyword, function (including methods), operator, identifier, parameter or literal as kind. Token labels may describe patterns (max 120 characters). Explain grammar, arguments, defaults, returns and reuse in context. Use visible text, max 2,000 characters per explanation or meaning. Keep the JSON below 1 MiB.',
 	'A step can also have an optional "exercise" with "prompt" (max 2,000), "expectedAnswer" (max 1,000), and optional "hint" (max 2,000). Use an exercise only for an unambiguous text answer.',
 	'Use deterministic examples with no network or external packages. Omit animation, Markdown fences and any extra keys. Escape line breaks in strings and end the response after the JSON object.',
 ].join('\n');
@@ -98,11 +102,16 @@ registerAction2(class extends Action2 {
 				notifications.warn(localize('generatedLessonInvalid', "The generated lesson is invalid at {0}. Try generating it again.", parsed.errorPath));
 				return;
 			}
+			const contents = formatGeneratedLesson(parsed.lesson);
+			if (!contents) {
+				notifications.warn(localize('generatedLessonLarge', "The lesson exceeds 1 MiB. Try a shorter topic."));
+				return;
+			}
 
 			await editor.openEditor({
 				resource: undefined,
 				languageId: 'json',
-				contents: JSON.stringify(parsed.lesson, undefined, 2) + '\n',
+				contents,
 				options: { pinned: true },
 			});
 			notifications.info(localize('reviewGeneratedLesson', "Review the lesson, save it as a .tmc.json file, then choose Import Instructions to open it."));

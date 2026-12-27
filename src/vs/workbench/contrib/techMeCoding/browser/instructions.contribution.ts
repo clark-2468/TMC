@@ -15,7 +15,7 @@ import { EditorPaneDescriptor, IEditorPaneRegistry } from '../../../browser/edit
 import { DEFAULT_EDITOR_ASSOCIATION, EditorExtensions } from '../../../common/editor.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { ITextFileService } from '../../../services/textfile/common/textfiles.js';
-import { parseLesson } from './lesson.js';
+import { lessonImportLimit, parseLesson } from './lesson.js';
 import { LessonEditor, LessonEditorInput } from './lessonEditor.js';
 import './python.contribution.js';
 import './pythonEnvironment.contribution.js';
@@ -72,7 +72,7 @@ registerAction2(class extends Action2 {
 		if (extension === 'json') {
 			const { value } = await textFileService.read(resource, {
 				acceptTextOnly: true,
-				limits: { size: 1024 * 1024 }
+				limits: { size: lessonImportLimit }
 			});
 
 			let json: unknown;
@@ -85,7 +85,7 @@ registerAction2(class extends Action2 {
 
 			const result = parseLesson(json);
 			if (!result.valid) {
-				notificationService.error(localize('invalidLesson', "Invalid TMC lesson at {0}. Check the required fields and limits for lesson format version 1.", result.errorPath));
+				notificationService.error(localize('invalidLesson', "Invalid TMC lesson at {0}. Check the required fields and limits for lesson format version 1 or 2.", result.errorPath));
 				return;
 			}
 
