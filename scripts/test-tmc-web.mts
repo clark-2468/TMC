@@ -94,6 +94,12 @@ async function checkLessons(page: Page) {
 			const annotated = !!step.lineNotes?.length;
 			if (annotated) {
 				const rows = editor.locator('.tmc-example li');
+				if (await editor.evaluate(node => node.scrollHeight > node.clientHeight)) {
+					await editor.evaluate(node => { node.scrollTop = 0; });
+					await editor.hover({ position: { x: 12, y: 60 } });
+					await page.mouse.wheel(0, 300);
+					await expect.poll(() => editor.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+				}
 				await expect(rows).toHaveCount(step.code!.split(/\r\n|\r|\n/).length);
 				for (const note of step.lineNotes!) {
 					await expect(rows.nth(note.line - 1)).toContainText(note.explanation);
