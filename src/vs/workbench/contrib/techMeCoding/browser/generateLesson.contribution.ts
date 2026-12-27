@@ -22,7 +22,7 @@ const generationInstructions = [
 	'Each step has "title" (max 120), "instruction" and "check" (max 2,000 each), and optional "code" (Python text, max 4,000). Required text must be non-empty.',
 	'Ask for a prediction before showing a worked example. Preserve lab references. Use the check for independent practice without revealing the answer.',
 	'For code steps include optional "lineNotes": an array of {"line":1,"explanation":"...","syntax":[{"token":"...","kind":"keyword","meaning":"..."}]}. Omit lineNotes without code.',
-	'Use unique one-based physical line numbers including blank lines. Explain what each line does, why, and how values change. Give 0–30 syntax entries per note.',
+	'Use unique one-based physical line numbers including blank lines. Explain what each line does, why, and how values change. Give 0\u201330 syntax entries per note.',
 	'Use only keyword, function (including methods), operator, identifier, parameter or literal as kind. Token labels may describe patterns (max 120 characters). Explain grammar, arguments, defaults, returns and reuse in context. Use visible text, max 2,000 characters per explanation or meaning. Keep the JSON below 1 MiB.',
 	'A step can also have an optional "exercise" with "prompt" (max 2,000), "expectedAnswer" (max 1,000), and optional "hint" (max 2,000). Use an exercise only for an unambiguous text answer.',
 	'Use deterministic examples with no network or external packages. Omit animation, Markdown fences and any extra keys. Escape line breaks in strings and end the response after the JSON object.',
