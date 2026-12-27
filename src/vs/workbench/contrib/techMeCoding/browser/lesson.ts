@@ -5,6 +5,16 @@
 
 export const lessonImportLimit = 1024 * 1024;
 
+export function formatGeneratedLesson(lesson: Lesson): string | undefined {
+	const encoder = new TextEncoder();
+	const formatted = JSON.stringify(lesson, undefined, 2) + '\n';
+	if (encoder.encode(formatted).byteLength <= lessonImportLimit) {
+		return formatted;
+	}
+	const compact = JSON.stringify(lesson);
+	return encoder.encode(compact).byteLength <= lessonImportLimit ? compact : undefined;
+}
+
 export interface LessonFrame {
 	line: number;
 	caption: string;
@@ -21,7 +31,16 @@ export interface LessonExercise {
 	hint?: string;
 }
 
+const syntaxKinds = ['keyword', 'function', 'operator', 'identifier', 'parameter', 'literal'] as const;
+
+export interface LessonLineNote {
+	line: number;
+	explanation: string;
+	syntax: { token: string; kind: typeof syntaxKinds[number]; meaning: string }[];
+}
+
 export interface LessonStep {
+	lineNotes?: LessonLineNote[];
 	title: string;
 	instruction: string;
 	check: string;
@@ -31,7 +50,7 @@ export interface LessonStep {
 }
 
 export interface Lesson {
-	version: 1;
+	version: 1 | 2;
 	title: string;
 	objective: string;
 	steps: LessonStep[];
@@ -99,8 +118,52 @@ function exerciseError(value: unknown, path: string): string | undefined {
 	return undefined;
 }
 
-function stepError(value: unknown, path: string): string | undefined {
-	if (!isLessonRecord(value, ['title', 'instruction', 'check', 'code', 'animation', 'exercise'])) {
+function lineNotesError(notes: unknown, code: string, path: string): string | undefined {
+	if (!Array.isArray(notes)) {
+		return path;
+	}
+	const count = code.split(/\r\n|\r|\n/).length;
+	const seen = new Set<number>();
+	for (const [index, note] of notes.entries()) {
+		const at = `${path}[${index}]`;
+		if (!isLessonRecord(note, ['line', 'explanation', 'syntax'])) {
+			return at;
+		}
+		if (typeof note.line !== 'number' || !Number.isInteger(note.line) || note.line < 1 || note.line > count || seen.has(note.line)) {
+			return `${at}.line`;
+		}
+		seen.add(note.line);
+		if (!text(note.explanation, 2000)) {
+			return `${at}.explanation`;
+		}
+		if (!Array.isArray(note.syntax) || note.syntax.length > 30) {
+			return `${at}.syntax`;
+		}
+		for (const [i, part] of note.syntax.entries()) {
+			const field = `${at}.syntax[${i}]`;
+			if (!isLessonRecord(part, ['token', 'kind', 'meaning'])) {
+				return field;
+			}
+			if (!text(part.token, 120)) {
+				return `${field}.token`;
+			}
+			if (!syntaxKinds.some(kind => kind === part.kind)) {
+				return `${field}.kind`;
+			}
+			if (!text(part.meaning, 2000)) {
+				return `${field}.meaning`;
+			}
+		}
+	}
+	return undefined;
+}
+
+function stepError(value: unknown, path: string, version: Lesson['version']): string | undefined {
+	const keys = ['title', 'instruction', 'check', 'code', 'animation', 'exercise'];
+	if (version === 2) {
+		keys.push('lineNotes');
+	}
+	if (!isLessonRecord(value, keys)) {
 		return path;
 	}
 	if (!text(value.title, 120)) {
@@ -115,6 +178,15 @@ function stepError(value: unknown, path: string): string | undefined {
 	const code = value.code;
 	if (!optionalString(code, 4000)) {
 		return `${path}.code`;
+	}
+	if (value.lineNotes !== undefined) {
+		if (!code?.trim()) {
+			return `${path}.code`;
+		}
+		const error = lineNotesError(value.lineNotes, code, `${path}.lineNotes`);
+		if (error) {
+			return error;
+		}
 	}
 	if (value.exercise !== undefined) {
 		const error = exerciseError(value.exercise, `${path}.exercise`);
@@ -153,7 +225,7 @@ export function parseLesson(value: unknown): { valid: true; lesson: Lesson } | {
 	if (!isLessonRecord(value, ['version', 'title', 'objective', 'steps'])) {
 		return { valid: false, errorPath: '$' };
 	}
-	if (value.version !== 1) {
+	if (value.version !== 1 && value.version !== 2) {
 		return { valid: false, errorPath: 'version' };
 	}
 	if (!text(value.title, 120)) {
@@ -167,11 +239,11 @@ export function parseLesson(value: unknown): { valid: true; lesson: Lesson } | {
 	}
 	const steps: LessonStep[] = [];
 	for (const [index, step] of value.steps.entries()) {
-		const errorPath = stepError(step, `steps[${index}]`);
+		const errorPath = stepError(step, `steps[${index}]`, value.version);
 		if (errorPath !== undefined) {
 			return { valid: false, errorPath };
 		}
 		steps.push(step);
 	}
-	return { valid: true, lesson: { version: 1, title: value.title, objective: value.objective, steps } };
+	return { valid: true, lesson: { version: value.version, title: value.title, objective: value.objective, steps } };
 }

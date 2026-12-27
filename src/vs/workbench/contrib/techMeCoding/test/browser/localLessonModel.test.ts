@@ -130,7 +130,9 @@ suite('TMC local lesson model', () => {
 		const json = JSON.stringify(lesson);
 		assert.deepStrictEqual(JSON.parse(validateGeneratedLesson(json)!), lesson);
 		assert.strictEqual(validateGeneratedLesson(json.slice(0, -1)), undefined);
-		assert.strictEqual(validateGeneratedLesson(JSON.stringify({ ...lesson, version: 2 })), undefined);
+		const v2 = { ...lesson, version: 2, steps: [{ ...step, code: 'print(1)', lineNotes: [{ line: 1, explanation: 'Show one.', syntax: [] }] }] };
+		assert.deepStrictEqual(JSON.parse(validateGeneratedLesson(JSON.stringify(v2))!), v2);
+		assert.strictEqual(validateGeneratedLesson(JSON.stringify({ ...lesson, version: 3 })), undefined);
 		assert.strictEqual(validateGeneratedLesson(JSON.stringify({ ...lesson, projectFiles: [] })), undefined);
 		assert.strictEqual(validateGeneratedLesson(JSON.stringify({ ...lesson, steps: [{ ...step, code: 42 }] })), undefined);
 		assert.strictEqual(validateGeneratedLesson(' '.repeat(lessonImportLimit) + json), undefined);
