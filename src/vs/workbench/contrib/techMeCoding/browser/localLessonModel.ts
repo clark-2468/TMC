@@ -6,7 +6,7 @@
 import { raceCancellation } from '../../../../base/common/async.js';
 import { CancellationToken, CancellationTokenSource } from '../../../../base/common/cancellation.js';
 import type { ILanguageModelChatResponse } from '../../chat/common/languageModels.js';
-import { lessonImportLimit, parseLesson, type Lesson } from './lesson.js';
+import { formatGeneratedLesson, lessonImportLimit, parseLesson, type Lesson } from './lesson.js';
 
 export const lessonQuestionLimit = 1000;
 export const lessonSelectionLimit = 4000;
@@ -60,12 +60,7 @@ export function validateGeneratedLesson(text: string): string | undefined {
 	if (!parsed.valid || parsed.lesson.steps.some(step => step.animation !== undefined)) {
 		return undefined;
 	}
-	const formatted = JSON.stringify(parsed.lesson, undefined, 2) + '\n';
-	if (encoder.encode(formatted).byteLength <= lessonImportLimit) {
-		return formatted;
-	}
-	const compact = JSON.stringify(parsed.lesson);
-	return encoder.encode(compact).byteLength <= lessonImportLimit ? compact : undefined;
+	return formatGeneratedLesson(parsed.lesson);
 }
 
 type LocalLessonSender = (payload: string, token: CancellationToken) => Promise<ILanguageModelChatResponse>;

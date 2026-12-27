@@ -29,6 +29,7 @@ import { IEditorGroup } from '../../../services/editor/common/editorGroupsServic
 import { IEditorService, SIDE_GROUP } from '../../../services/editor/common/editorService.js';
 import { IBrowserWorkbenchEnvironmentService } from '../../../services/environment/browser/environmentService.js';
 import { Lesson } from './lesson.js';
+import { renderLessonAnnotations } from './lessonAnnotations.js';
 import { LessonExerciseState, renderLessonExercise } from './lessonExercise.js';
 import { LessonProject, projectFailure } from './lessonProject.js';
 import { renderLessonTrace } from './lessonTrace.js';
@@ -165,6 +166,12 @@ export class LessonEditor extends EditorPane {
 
 	protected override createEditor(parent: HTMLElement): void {
 		this.root = dom.append(parent, dom.$('.tmc-lesson'));
+		// The web workbench cancels bubbling wheel events. Keep native vertical scrolling in Learning Mode.
+		this._register(dom.addDisposableListener(this.root, dom.EventType.WHEEL, (event: WheelEvent) => {
+			if (event.deltaY && !event.ctrlKey && !event.metaKey) {
+				event.stopPropagation();
+			}
+		}, { passive: true }));
 	}
 
 	override async setInput(input: LessonEditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken): Promise<void> {
@@ -239,23 +246,33 @@ export class LessonEditor extends EditorPane {
 			}
 		}
 
-		const columns = dom.append(this.root, dom.$('.tmc-columns'));
+		const annotated = !input.recordedTrace && !!step.lineNotes?.length;
+		const columns = dom.append(this.root, dom.$(annotated ? '.tmc-worked' : '.tmc-columns'));
 		const instructions = dom.append(columns, dom.$('section'));
 		const heading = dom.append(instructions, dom.$<HTMLHeadingElement>('h2', { tabindex: '-1' }, step.title));
 		this.stepHeading = heading;
 		dom.append(instructions, dom.$('p.tmc-text', undefined, step.instruction));
-		dom.append(instructions, dom.$('h3', undefined, localize('lessonCheck', "Check")));
-		dom.append(instructions, dom.$('p.tmc-text', undefined, step.check));
+		const check = annotated ? dom.$('section') : instructions;
+		dom.append(check, dom.$('h3', undefined, localize('lessonCheck', "Check")));
+		dom.append(check, dom.$('p.tmc-text', undefined, step.check));
 		if (step.exercise) {
 			const state = input.exercises.get(stepIndex) ?? { answer: '', checked: false, hintOpen: false };
 			input.exercises.set(stepIndex, state);
 			renderLessonExercise(instructions, step.exercise, state, this.controls, () => input.project?.edit());
 		}
+		const rows = annotated && step.code && step.lineNotes
+			? renderLessonAnnotations(instructions, step.code, step.lineNotes, this.themeService, this.controls)
+			: undefined;
 		if (step.animation && step.code) {
-			renderLessonTrace(instructions, step.code, step.animation.frames, this.controls, input.recordedTrace);
+			renderLessonTrace(instructions, step.code, step.animation.frames, this.controls, input.recordedTrace, rows);
 		}
 
-		const code = dom.append(columns, dom.$('section'));
+		const practice = annotated ? dom.append(columns, dom.$<HTMLDetailsElement>('details.tmc-practice')) : undefined;
+		if (practice) {
+			dom.append(practice, dom.$('summary', undefined, localize('lessonPractice', "Practice")));
+			dom.append(columns, check);
+		}
+		const code = dom.append(practice ?? columns, dom.$('section'));
 		const codeLabel = localize('pythonDraft', "Python draft");
 		dom.append(code, dom.$('h2', undefined, codeLabel));
 		const project = input.project;
@@ -289,11 +306,19 @@ export class LessonEditor extends EditorPane {
 			automaticLayout: true,
 			minimap: { enabled: false },
 			scrollBeyondLastLine: false,
+			scrollbar: { alwaysConsumeMouseWheel: false },
 		}, { isSimpleWidget: true }));
 		const draft = input.getDraft(stepIndex, this.modelService, this.languageService);
 		editor.setModel(draft);
-		this.tutor?.render(instructions, step, () => draft.getValue(), this.controls);
-		this.localTutor?.render(instructions, lesson.objective, step, draft, () => {
+		if (practice) {
+			this.controls.add(dom.addDisposableListener(practice, 'toggle', () => {
+				if (practice.open) {
+					editor.layout();
+				}
+			}));
+		}
+		this.tutor?.render(annotated ? columns : instructions, step, () => draft.getValue(), this.controls);
+		this.localTutor?.render(annotated ? columns : instructions, lesson.objective, step, draft, () => {
 			const selection = editor.getSelection();
 			if (!selection || selection.isEmpty()) {
 				return undefined;

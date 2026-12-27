@@ -91,13 +91,30 @@ async function checkLessons(page: Page) {
 				await button('Check answer').click();
 				await expect(editor.locator('.tmc-exercise [role=status]')).toHaveText('Correct.');
 			}
+			const annotated = !!step.lineNotes?.length;
+			if (annotated) {
+				const rows = editor.locator('.tmc-example li');
+				if (await editor.evaluate(node => node.scrollHeight > node.clientHeight)) {
+					await editor.evaluate(node => { node.scrollTop = 0; });
+					await editor.hover({ position: { x: 12, y: 60 } });
+					await page.mouse.wheel(0, 300);
+					await expect.poll(() => editor.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+				}
+				await expect(rows).toHaveCount(step.code!.split(/\r\n|\r|\n/).length);
+				for (const note of step.lineNotes!) {
+					await expect(rows.nth(note.line - 1)).toContainText(note.explanation);
+				}
+			}
 			if (step.animation) {
+				if (annotated) {
+					await editor.locator('.tmc-playback summary').click();
+				}
 				await expect(editor.getByText('Example execution trace', { exact: true })).toBeVisible();
 				for (const [frameIndex, frame] of step.animation.frames.entries()) {
 					if (frameIndex > 0) {
 						await button('Next frame').click();
 					}
-					await expect(editor.locator('.tmc-trace-lines li').nth(frame.line - 1)).toHaveAttribute('aria-current', 'step');
+					await expect(editor.locator(annotated ? '.tmc-example li' : '.tmc-trace-lines li').nth(frame.line - 1)).toHaveAttribute('aria-current', 'step');
 					await expect(editor.getByText(frame.caption, { exact: true })).toBeVisible();
 				}
 				await button('Previous frame').click();
@@ -115,15 +132,15 @@ async function checkLessons(page: Page) {
 		}
 		console.log('Passed', file);
 	}
-	await importInstructions(page, 'invalid.json', '{"version":2}');
+	await importInstructions(page, 'invalid.json', '{"version":3}');
 	await expect(page.getByText(/Invalid TMC lesson at version/).first()).toBeVisible();
 	console.log('Rejected unsupported lesson version');
 }
 
 async function checkProject(page: Page) {
-	const lesson = { version: 1, title: 'Local project', objective: 'Keep edits', steps: [
+	const lesson = { version: 2, title: 'Local project', objective: 'Keep edits', steps: [
 		{ title: 'Start', instruction: 'Edit the draft.', check: 'Read it.', code: 'print(1)' },
-		{ title: 'Continue', instruction: 'Predict.', check: 'Check.', code: 'print(2)', exercise: { prompt: 'Output?', expectedAnswer: '2' } }
+		{ title: 'Continue', instruction: 'Predict.', check: 'Check.', code: 'print(2)', lineNotes: [{ line: 1, explanation: 'Show <b>2</b>.', syntax: [] }], exercise: { prompt: 'Output?', expectedAnswer: '2' } }
 	] };
 	await importInstructions(page, 'local.tmc.json', JSON.stringify(lesson));
 	const editor = page.locator('.tmc-lesson:visible');
@@ -138,6 +155,8 @@ async function checkProject(page: Page) {
 	const answer = editor.locator('.tmc-exercise textarea');
 	await answer.fill('2');
 	await button('Check answer').click();
+	const practice = editor.locator('.tmc-practice summary');
+	await practice.click();
 	const draft = editor.locator('.tmc-code .view-lines');
 	await draft.click();
 	await page.keyboard.press('ControlOrMeta+End');
@@ -151,6 +170,9 @@ async function checkProject(page: Page) {
 		void commands.executeCommand('techMeCoding.projects.open');
 	}, entryUrl);
 	await page.locator('.quick-input-widget').getByText('Saved lesson', { exact: true }).first().click();
+	await expect(editor.locator('.tmc-note')).toHaveText('Show <b>2</b>.');
+	await expect(editor.locator('.tmc-source code')).toHaveText('print(2)');
+	await practice.click();
 	await expect(status).toBeVisible();
 	await expect(draft).toContainText('café');
 	await expect(answer).toHaveValue('2');

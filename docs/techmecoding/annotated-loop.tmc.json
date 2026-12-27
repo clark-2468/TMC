@@ -1,0 +1,43 @@
+{
+	"version": 2,
+	"title": "Counting with a loop",
+	"objective": "Use a loop to repeat an action for each value in a sequence.",
+	"steps": [
+		{
+			"title": "Where does counting start?",
+			"instruction": "Predict the two numbers before reading the example.",
+			"exercise": { "prompt": "Which number appears first?", "expectedAnswer": "0", "hint": "Think about the default start." },
+			"code": "for number in range(2):\n    print(number)",
+			"lineNotes": [
+				{
+					"line": 1,
+					"explanation": "Take one number at a time. Each visit assigns the next value to number.",
+					"syntax": [
+						{ "token": "for … in …:", "kind": "keyword", "meaning": "Write for name in iterable: and indent the actions to repeat." },
+						{ "token": "number", "kind": "identifier", "meaning": "This name holds the current item." },
+						{ "token": "range", "kind": "function", "meaning": "range(stop), range(start, stop) and range(start, stop, step) return a sequence of integers. Start defaults to 0 and step to 1. The stop value is excluded." },
+						{ "token": "2", "kind": "literal", "meaning": "Here the stop is 2, so the sequence contains 0 and 1." }
+					]
+				},
+				{
+					"line": 2,
+					"explanation": "The indentation puts this call inside the loop. Print the current number on each visit.",
+					"syntax": [
+						{ "token": "print", "kind": "function", "meaning": "print(*objects, sep=' ', end='\\n') writes the objects separated by spaces and returns None." },
+						{ "token": "end", "kind": "parameter", "meaning": "The default newline starts a fresh line after each call." }
+					]
+				}
+			],
+			"animation": {
+				"kind": "loop",
+				"frames": [
+					{ "line": 1, "caption": "Take the first item.", "variables": [{ "name": "number", "value": "0" }] },
+					{ "line": 2, "caption": "Print the first value.", "variables": [{ "name": "number", "value": "0" }], "output": "0\n" },
+					{ "line": 1, "caption": "Take the next item.", "variables": [{ "name": "number", "value": "1" }], "output": "0\n" },
+					{ "line": 2, "caption": "Print the second value.", "variables": [{ "name": "number", "value": "1" }], "output": "0\n1\n" }
+				]
+			},
+			"check": "In Practice, count from 1 to 5. Explain which stop value you chose."
+		}
+	]
+}

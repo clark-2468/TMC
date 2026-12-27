@@ -87,7 +87,7 @@ registerAction2(class extends Action2 {
 
 			const result = parseLesson(json);
 			if (!result.valid) {
-				notificationService.error(localize('invalidLesson', "Invalid TMC lesson at {0}. Check the required fields and limits for lesson format version 1.", result.errorPath));
+				notificationService.error(localize('invalidLesson', "Invalid TMC lesson at {0}. Check the required fields and limits for lesson format version 1 or 2.", result.errorPath));
 				return;
 			}
 
