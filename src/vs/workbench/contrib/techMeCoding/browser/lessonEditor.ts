@@ -24,6 +24,7 @@ import { EditorInput } from '../../../common/editor/editorInput.js';
 import { IEditorGroup } from '../../../services/editor/common/editorGroupsService.js';
 import { IEditorService, SIDE_GROUP } from '../../../services/editor/common/editorService.js';
 import { Lesson } from './lesson.js';
+import { renderLessonAnnotations } from './lessonAnnotations.js';
 import { LessonExerciseState, renderLessonExercise } from './lessonExercise.js';
 import { renderLessonTrace } from './lessonTrace.js';
 import { LessonTutor } from './lessonTutor.js';
@@ -146,23 +147,33 @@ export class LessonEditor extends EditorPane {
 			}
 		}
 
-		const columns = dom.append(this.root, dom.$('.tmc-columns'));
+		const annotated = !input.recordedTrace && !!step.lineNotes?.length;
+		const columns = dom.append(this.root, dom.$(annotated ? '.tmc-worked' : '.tmc-columns'));
 		const instructions = dom.append(columns, dom.$('section'));
 		const heading = dom.append(instructions, dom.$<HTMLHeadingElement>('h2', { tabindex: '-1' }, step.title));
 		this.stepHeading = heading;
 		dom.append(instructions, dom.$('p.tmc-text', undefined, step.instruction));
-		dom.append(instructions, dom.$('h3', undefined, localize('lessonCheck', "Check")));
-		dom.append(instructions, dom.$('p.tmc-text', undefined, step.check));
+		const check = annotated ? dom.$('section') : instructions;
+		dom.append(check, dom.$('h3', undefined, localize('lessonCheck', "Check")));
+		dom.append(check, dom.$('p.tmc-text', undefined, step.check));
 		if (step.exercise) {
 			const state = input.exercises.get(stepIndex) ?? { answer: '', checked: false, hintOpen: false };
 			input.exercises.set(stepIndex, state);
 			renderLessonExercise(instructions, step.exercise, state, this.controls);
 		}
+		const rows = annotated && step.code && step.lineNotes
+			? renderLessonAnnotations(instructions, step.code, step.lineNotes, this.themeService, this.controls)
+			: undefined;
 		if (step.animation && step.code) {
-			renderLessonTrace(instructions, step.code, step.animation.frames, this.controls, input.recordedTrace);
+			renderLessonTrace(instructions, step.code, step.animation.frames, this.controls, input.recordedTrace, rows);
 		}
 
-		const code = dom.append(columns, dom.$('section'));
+		const practice = annotated ? dom.append(columns, dom.$<HTMLDetailsElement>('details.tmc-practice')) : undefined;
+		if (practice) {
+			dom.append(practice, dom.$('summary', undefined, localize('lessonPractice', "Practice")));
+			dom.append(columns, check);
+		}
+		const code = dom.append(practice ?? columns, dom.$('section'));
 		const codeLabel = localize('pythonDraft', "Python draft");
 		dom.append(code, dom.$('h2', undefined, codeLabel));
 		dom.append(code, dom.$('p', undefined, localize('draftLifetime', "Drafts are kept while this lesson tab is open. Open the draft in a Python editor to save a copy.")));
@@ -175,7 +186,14 @@ export class LessonEditor extends EditorPane {
 		}, { isSimpleWidget: true }));
 		const draft = input.getDraft(stepIndex, this.modelService, this.languageService);
 		editor.setModel(draft);
-		this.tutor.render(instructions, step, () => draft.getValue(), this.controls);
+		if (practice) {
+			this.controls.add(dom.addDisposableListener(practice, 'toggle', () => {
+				if (practice.open) {
+					editor.layout();
+				}
+			}));
+		}
+		this.tutor.render(annotated ? columns : instructions, step, () => draft.getValue(), this.controls);
 
 		const actions = dom.append(code, dom.$('.tmc-navigation'));
 		const openDraft = dom.append(actions, dom.$('button', { type: 'button' }, localize('openPythonDraft', "Open Draft in Python Editor")));

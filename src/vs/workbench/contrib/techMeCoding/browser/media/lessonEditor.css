@@ -134,3 +134,87 @@
 .tmc-lesson .tmc-step-list li {
 	margin-block: 4px;
 }
+
+.tmc-lesson .tmc-example {
+	container-type: inline-size;
+	list-style: none;
+	padding: 0;
+}
+
+.tmc-lesson .tmc-example li {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) auto minmax(0, 3fr);
+	gap: 12px;
+	padding: 14px 8px;
+	border-block-start: 1px solid var(--vscode-widget-border, var(--vscode-editorWidget-border, transparent));
+	overflow-wrap: anywhere;
+}
+
+.tmc-lesson .tmc-example li:hover,
+.tmc-lesson .tmc-example li:focus-visible {
+	background: var(--vscode-list-hoverBackground);
+	outline: 1px solid var(--vscode-focusBorder);
+}
+
+.tmc-lesson .tmc-example li[aria-current] {
+	background: var(--vscode-editor-lineHighlightBackground);
+	box-shadow: inset 3px 0 var(--vscode-focusBorder);
+	outline: 1px solid var(--vscode-focusBorder);
+}
+
+.tmc-lesson .tmc-source {
+	display: flex;
+	gap: 1em;
+	align-items: baseline;
+}
+
+.tmc-lesson .tmc-source span {
+	min-width: 2ch;
+	text-align: right;
+}
+
+.tmc-lesson .tmc-example code {
+	font-family: var(--monaco-monospace-font);
+	white-space: pre-wrap;
+}
+
+.tmc-lesson .tmc-arrow::before {
+	content: '→';
+}
+
+.tmc-lesson .tmc-syntax {
+	margin-top: 10px;
+}
+
+.tmc-lesson .tmc-syntax code {
+	font-weight: bold;
+	margin-inline-end: 8px;
+}
+
+.tmc-lesson .tmc-syntax span,
+.tmc-lesson .tmc-source span,
+.tmc-lesson .tmc-arrow {
+	color: var(--vscode-descriptionForeground);
+}
+
+.tmc-lesson .tmc-practice > summary,
+.tmc-lesson .tmc-playback > summary {
+	cursor: pointer;
+	font-weight: bold;
+	padding-block: 10px;
+}
+
+@container (max-width: 620px) {
+	.tmc-lesson .tmc-example li {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 6px;
+	}
+
+	.tmc-lesson .tmc-arrow {
+		display: none;
+	}
+
+	.tmc-lesson .tmc-note {
+		padding-inline-start: 3ch;
+	}
+}

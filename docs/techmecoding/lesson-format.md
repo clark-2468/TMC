@@ -1,8 +1,30 @@
-# TechMeCoding lesson format v1
+# TechMeCoding lesson format v2
 
 Save the lesson as UTF-8 JSON, for example `python-variables.tmc.json`. Open it with **File → Import Instructions…**. The importer validates the file and opens it in Learning Mode with step navigation, checks and editable Python drafts.
 
 If a lesson fails validation, the message points to the relevant field or object in the JSON. For example, `steps[1].exercise.expectedAnswer` points to the expected answer in the second step. Positions in square brackets start at zero.
+
+## Line notes in version 2
+
+Use the same JSON file on desktop and web. Version 1 remains supported unchanged and rejects `lineNotes`. Version 2 adds one optional field to a step containing non-blank `code`. Omit it or use an empty array for the original layout. All other fields and limits remain the same.
+
+Try [Counting with a loop](annotated-loop.tmc.json). For example, a step whose code starts with `for number in range(2):` can include this entry in `lineNotes`:
+
+```json
+{
+  "line": 1,
+  "explanation": "Take each integer in turn and assign it to number.",
+  "syntax": [
+    {
+      "token": "range",
+      "kind": "function",
+      "meaning": "range(stop) starts at 0 and excludes stop. Here the values are 0 and 1."
+    }
+  ]
+}
+```
+
+The worked example is read-only. Expand **Explore execution and output** to follow an authored trace when available. **Practice** starts with a copy of the step code. Edits, runs and recordings of that draft do not move the notes or change the authored example. Keep original lab references in the instructions and use the check to set a separate task.
 
 ## Prompt to give GPT
 
@@ -12,7 +34,11 @@ Copy this prompt and replace the final line with your question.
 >
 > Return one valid JSON object. Use double quotes, escape newlines in code strings as `\n`, and omit Markdown fences, comments, trailing commas, and unlisted fields.
 >
-> The top-level fields are `version` (the number 1), `title` (up to 120 characters), `objective` (up to 2,000 characters) and `steps` (1–30 objects in teaching order). Each step requires `title` (up to 120 characters), `instruction` and `check` (up to 2,000 characters each). Required text must contain visible content. A step can include `code` (Python source, up to 4,000 characters), `animation` and `exercise`.
+> The top-level fields are `version` (the number 2), `title` (up to 120 characters), `objective` (up to 2,000 characters) and `steps` (1–30 objects in teaching order). Each step requires `title` (up to 120 characters), `instruction` and `check` (up to 2,000 characters each). Required text must contain visible content. A step can include `code` (Python source, up to 4,000 characters), `animation` and `exercise`.
+>
+> Ask the learner to predict before reading the worked example. Preserve lab references and set an independent task in the check. For steps with non-blank code, include the optional `lineNotes` array. Each entry requires exactly `line` (a unique one-based integer within the original code), `explanation` (visible text, up to 2,000 characters) and `syntax` (an array of 0–30 entries). Count physical lines including blank lines. CRLF counts as one line break, as do LF and CR. Never count visual wrapping. Use at most one note per line. Omit lineNotes without code.
+>
+> Each syntax entry requires exactly `token` (visible label, up to 120 characters), `kind` (one of `keyword`, `function` including methods, `operator`, `identifier`, `parameter` or `literal`) and `meaning` (visible text, up to 2,000 characters). A token such as `[start:stop:step]` may describe a pattern absent from the source. Use plain text. Explain what changes, why the line is written that way and how to reuse the pattern. Teach grammar, indentation, indexing, slicing, argument forms, defaults and return values where relevant. For example, cover range(stop), range(start, stop) and range(start, stop, step), the default start of 0 and step of 1, and why stop is excluded in this example.
 >
 > An animation requires code and has `kind` (`variables`, `loop`, or `function`) and `frames` (2–20 objects in execution order). Each frame has `line` (a 1-based line number within this step’s code), `caption` (up to 2,000 characters), and `variables` (up to 12 objects containing unique Python identifier `name` and string `value`, up to 80 and 200 characters respectively). Use simple ASCII names. Include only variables visible at that point and show their values after the line executes. Optional `output` (up to 1,000 characters) is the cumulative output after that line. Omit optional fields where they do not apply. Keep the file under 1 MiB.
 >
@@ -33,7 +59,7 @@ Show the code beside the state it produces. Start paused. Give the learner **Pre
 - **Functions** show the argument-to-parameter assignment, the local values used, and the result flowing back into the caller. Explain each transition in the caption. Scoped call-stack data can be added in a later format version.
 - **Output** shows the cumulative text so learners can compare it with what they see when they run the example themselves.
 
-Version 1 stores illustrative frames supplied by the lesson author. Learning Mode plays these frames beside the original example and highlights the corresponding line. Use the desktop trace command below to inspect the execution of a saved file.
+Both versions store illustrative frames supplied by the lesson author. Learning Mode plays these frames beside the original example and highlights the corresponding line. Use the desktop trace command below to inspect the execution of a saved file.
 
 ## Run a Python draft on desktop
 
@@ -51,7 +77,7 @@ For a live terminal trace, choose **TechMeCoding: Trace Saved Python File**. It 
 
 Configure an OpenAI model in **Manage Language Models**, then choose **Ask Tutor** on any lesson step. Enter a question and review the request before sending it. The tutor receives the question, the step title and its instructions. Sharing your current Python draft is optional. Imported lessons and exercises remain available offline.
 
-To create a lesson in the app, run **TechMeCoding: Generate Python Lesson** from the Command Palette. Enter a topic and confirm that you want to send it to OpenAI. TMC checks the returned lesson against the version 1 format and opens it as JSON for review. Save it as a `.tmc.json` file and import it when you are ready.
+To create a lesson in the app, run **TechMeCoding: Generate Python Lesson** from the Command Palette. Enter a topic and confirm that you want to send it to OpenAI. TMC checks the returned lesson against the lesson format and opens it as JSON for review. Save it as a `.tmc.json` file and import it when you are ready.
 
 When a trace finishes, TMC also opens a playback tab for files up to 20,000 characters when at least one frame was recorded. Playback uses the saved source read by the trace runner. The terminal retains the programme's output and errors.
 

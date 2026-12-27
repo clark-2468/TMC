@@ -9,22 +9,29 @@ import { DisposableStore } from '../../../../base/common/lifecycle.js';
 import { localize } from '../../../../nls.js';
 import { LessonFrame } from './lesson.js';
 
-export function renderLessonTrace(parent: HTMLElement, code: string, frames: readonly LessonFrame[], store: DisposableStore, recorded: boolean): void {
-	const section = dom.append(parent, dom.$('section.tmc-trace'));
+export function renderLessonTrace(parent: HTMLElement, code: string, frames: readonly LessonFrame[], store: DisposableStore, recorded: boolean, rows?: readonly HTMLElement[]): void {
+	const playback = rows ? dom.append(parent, dom.$<HTMLDetailsElement>('details.tmc-playback')) : undefined;
+	if (playback) {
+		dom.append(playback, dom.$('summary', undefined, localize('showTrace', "Explore execution and output")));
+	}
+	const section = dom.append(playback ?? parent, dom.$('section.tmc-trace'));
 	dom.append(section, dom.$('h3', undefined, recorded
 		? localize('recordedExecutionTrace', "Recorded execution trace")
 		: localize('lessonExampleTrace', "Example execution trace")));
 	dom.append(section, dom.$('p', undefined, recorded
 		? localize('recordedTraceSource', "These frames were recorded while Python ran the saved code below. Programme output and errors are in the terminal.")
-		: localize('lessonTraceSource', "The lesson author supplied this trace for the original example below.")));
-	const source = dom.append(section, dom.$('ol.tmc-trace-lines', {
-		'aria-label': recorded ? localize('recordedTraceCode', "Recorded Python source") : localize('lessonTraceCode', "Original Python example")
-	}));
-	const lines = code.split(/\r\n|\r|\n/).map(text => {
-		const line = dom.append(source, dom.$('li'));
-		dom.append(line, dom.$('code', undefined, text || ' '));
-		return line;
-	});
+		: localize('lessonTraceSource', "The lesson author supplied this trace for the original example.")));
+	function renderSource(): HTMLElement[] {
+		const source = dom.append(section, dom.$('ol.tmc-trace-lines', {
+			'aria-label': recorded ? localize('recordedTraceCode', "Recorded Python source") : localize('lessonTraceCode', "Original Python example")
+		}));
+		return code.split(/\r\n|\r|\n/).map(text => {
+			const line = dom.append(source, dom.$('li'));
+			dom.append(line, dom.$('code', undefined, text || ' '));
+			return line;
+		});
+	}
+	const lines = rows ?? renderSource();
 
 	const nav = dom.append(section, dom.$('div.tmc-navigation', { role: 'group', 'aria-label': localize('lessonTraceControls', "Trace controls") }));
 	const previous = dom.append(nav, dom.$<HTMLButtonElement>('button', { type: 'button' }, localize('previousFrame', "Previous frame")));
@@ -50,10 +57,22 @@ export function renderLessonTrace(parent: HTMLElement, code: string, frames: rea
 		highlighted?.removeAttribute('aria-current');
 		highlighted = lines[frame.line - 1];
 		highlighted.setAttribute('aria-current', 'step');
-		if (highlighted.offsetTop < source.scrollTop) {
-			source.scrollTop = highlighted.offsetTop;
-		} else if (highlighted.offsetTop + highlighted.offsetHeight > source.scrollTop + source.clientHeight) {
-			source.scrollTop = highlighted.offsetTop + highlighted.offsetHeight - source.clientHeight;
+		if (playback) {
+			const root = parent.closest<HTMLElement>('.tmc-lesson');
+			if (root) {
+				const bounds = root.getBoundingClientRect();
+				const row = highlighted.getBoundingClientRect();
+				if (row.top < bounds.top || row.top >= bounds.bottom) {
+					root.scrollTop += row.top - bounds.top;
+				}
+			}
+		} else {
+			const source = highlighted.parentElement!;
+			if (highlighted.offsetTop < source.scrollTop) {
+				source.scrollTop = highlighted.offsetTop;
+			} else if (highlighted.offsetTop + highlighted.offsetHeight > source.scrollTop + source.clientHeight) {
+				source.scrollTop = highlighted.offsetTop + highlighted.offsetHeight - source.clientHeight;
+			}
 		}
 		seek.valueAsNumber = index + 1;
 		seek.setAttribute('aria-valuetext', localize('traceSeekPosition', "Frame {0} of {1}", index + 1, frames.length));
@@ -129,5 +148,16 @@ export function renderLessonTrace(parent: HTMLElement, code: string, frames: rea
 	store.add(dom.addDisposableListener(play, 'click', () => show(index, !playing)));
 	store.add(dom.addDisposableListener(seek, 'input', () => show(seek.valueAsNumber - 1)));
 	store.add(dom.addDisposableListener(replay, 'click', () => show(0, true)));
-	show(0);
+	if (playback) {
+		store.add(dom.addDisposableListener(playback, 'toggle', () => {
+			if (playback.open) {
+				show(index);
+			} else {
+				timer.cancel();
+				highlighted?.removeAttribute('aria-current');
+			}
+		}));
+	} else {
+		show(0);
+	}
 }
