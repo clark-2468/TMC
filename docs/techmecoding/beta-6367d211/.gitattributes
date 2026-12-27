@@ -1,0 +1,4 @@
+# Preserve exact archived bytes including context whitespace in third-party patches.
+* -text -whitespace
+# Pandas uses a seven-character underline for its licence heading.
+NativeNotices.txt conflict-marker-size=12

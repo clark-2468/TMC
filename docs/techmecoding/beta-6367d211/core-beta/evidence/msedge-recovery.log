@@ -1,0 +1,2 @@
+Verified that Python stays disabled without a configured runner
+Verified isolated HTTPS workbench on msedge 159.0.4402.72 and absence of outbound requests, sockets and service workers

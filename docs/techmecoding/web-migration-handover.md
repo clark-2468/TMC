@@ -1,5 +1,7 @@
 # TMC web migration handover
 
+**Current release and roadmap** — [Live beta 6367d211, owner decisions, recovery and next steps](beta-6367d211/HANDOVER.md). The pre-beta status and instructions below are historical.
+
 **Status.** Phases 1–6 are complete. Phase 7 is in qualification, with release clearance withheld. Draft #54 preserves the reproducible Pillow experiment. Pyodide core bzip2 has an independent release hold. The [provenance and notice annex](web-migration-handover-evidence.md) and [offline operator record](web-migration-handover-operator.md) preserve the evidence for a fresh checkout.
 
 ## 1. Project baseline
@@ -109,7 +111,3 @@ Keep the independent semver investigation separate. The annex also retains the h
 ## 5. Owner decisions and release boundaries
 
 Manual owner squash only. Overnight authorisation ended. Preserve distinct app and runner sites, opaque sandbox, integrity checks, scoped CSP/cross-origin isolation, bounded protocol, no outbound execution, local storage and disabled-runner recovery. Keep the incompatibility message and ZIP recovery on supported fallback configurations. No live AI, credentials, broker, service workers or offline caching. No expenditure, domain purchases, paid services, Cloudflare project creation, deployment, distribution, public publication, new repositories, automatic GitHub deployments, protection changes or `main` integration without explicit authorisation. Codex cannot accept unresolved security/licensing risk for the owner. Preserve the separate semver work.
-
-## 6. Opening prompt for the replacement Codex chat
-
-> Resume Phase 7 in clark-2468/TMC on web-migration. Read AGENTS.md, docs/TMC_REQUIREMENTS.md and docs/techmecoding/web-migration-handover.md. If the refresh is pending, read it and its linked annexes from docs/web-migration-handover-refresh. Verify live refs and checks, then continue only the open evidence review in step 1. Reuse verified results. Preserve draft #54 and the core bzip2 release hold. Keep Chromium-only scope, fail-closed recovery and all security boundaries. Report gaps and both remediation options before any rebuild or runtime change. Owner manual squash only. No risk acceptance, spending, redistribution, Cloudflare creation, deployment, publication, live AI or main integration. Keep semver work separate.

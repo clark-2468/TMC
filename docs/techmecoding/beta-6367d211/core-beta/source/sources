@@ -1,0 +1,9 @@
+ffi https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
+xz https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz
+zstd https://github.com/facebook/zstd/archive/refs/tags/v1.6.0.tar.gz
+sqlite https://github.com/sqlite/sqlite/archive/refs/tags/version-3.55.0.tar.gz
+bz https://deb.debian.org/debian/pool/main/b/bzip2/bzip2_1.0.8.orig.tar.gz
+zl https://github.com/madler/zlib/archive/refs/tags/v1.3.2.tar.gz
+hiwire https://github.com/pyodide/hiwire/archive/6a1e67280a15d929ebeceee54a6358c9c8d5f697.tar.gz
+py https://github.com/pyodide/pyodide/archive/f37a18559ae11c5f371beb1c9462a13a663fc461.tar.gz
+cpynew https://github.com/python/cpython/archive/refs/tags/v3.14.11.tar.gz

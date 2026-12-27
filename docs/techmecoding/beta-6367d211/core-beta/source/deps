@@ -1,0 +1,28 @@
+set -ex
+mkdir -p "$I"/{include,lib}
+cd "$D/libffi"
+sed -e '/^autoreconf/d' -e 's/\${TARGET_HOST}-unknown-linux/wasm32-unknown-emscripten/' testsuite/emscripten/build.sh >tmc.sh
+bash tmc.sh
+cp target/include/*.h "$D/Python-$PYVERSION/Include/"
+cp target/lib/libffi.a "$I/lib/"
+cd "$D/hiwire"
+CC=emcc OPTFLAGS=-O3 EMSCRIPTEN_DEDUPLICATE=1 EXTERN_FAIL=1 make
+cp dist/lib/libhiwire.a "$I/lib/"
+cp -r dist/include "$I/include/hiwire"
+cd "$D/lzma"
+emconfigure ./configure CFLAGS="-fPIC -Os" --disable-xz --disable-xzdec --disable-lzmadec --disable-lzmainfo --disable-lzma-links --disable-scripts --disable-doc --disable-shared --disable-dependency-tracking --disable-threads --disable-asm --disable-nls --prefix="$PWD/dist"
+emmake make -j2
+emmake make install
+cp dist/lib/liblzma.a "$I/lib/"
+cd "$D/zstd/lib"
+emmake make -j2 libzstd.a CFLAGS='-fPIC -Os' ZSTD_LEGACY_SUPPORT=0 ZSTD_MULTITHREAD=0
+mkdir -p ../dist/include ../dist/lib
+cp *.h ../dist/include/
+cp libzstd.a ../dist/lib/
+cp libzstd.a "$I/lib/"
+cd "$D/sqlite3"
+mkdir -p dist/include dist/lib
+emcc -Os -fPIC -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_OMIT_DEPRECATED -c sqlite3.c -o sqlite3.o
+emar rcs dist/lib/libsqlite3.a sqlite3.o
+cp sqlite3.h sqlite3ext.h dist/include/
+cp dist/lib/libsqlite3.a "$I/lib/"
