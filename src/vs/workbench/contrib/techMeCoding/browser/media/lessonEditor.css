@@ -60,7 +60,6 @@
 
 .tmc-lesson .tmc-worked.tmc-columns {
 	position: relative;
-	grid-template-columns: clamp(420px, var(--tmc-teaching-width, 60%), 100% - 324px) minmax(0, 1fr);
 	row-gap: 0;
 }
 

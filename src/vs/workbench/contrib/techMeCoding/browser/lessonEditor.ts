@@ -66,6 +66,7 @@ export class LessonEditor extends EditorPane {
 
 	private readonly controls = this._register(new DisposableStore());
 	private root!: HTMLElement;
+	private teachingRatio = 0.6;
 	private stepHeading: HTMLHeadingElement | undefined;
 	private readonly tutor: LessonTutor;
 
@@ -116,16 +117,20 @@ export class LessonEditor extends EditorPane {
 		const sash = this.controls.add(new Sash(columns, {
 			getVerticalSashLeft: () => instructions.offsetWidth + 12 // Centre of the 24px column gap.
 		}, { orientation: Orientation.VERTICAL }));
+		const resize = () => {
+			const width = Math.max(420, Math.min(columns.clientWidth - 324, columns.clientWidth * this.teachingRatio));
+			columns.style.gridTemplateColumns = `${width}px minmax(0, 1fr)`;
+			sash.layout();
+		};
 		let startWidth = 0;
 		this.controls.add(sash.onDidStart(() => startWidth = instructions.offsetWidth));
 		this.controls.add(sash.onDidChange(({ startX, currentX }) => {
-			const width = Math.max(420, Math.min(columns.clientWidth - 324, startWidth + currentX - startX));
-			this.root.style.setProperty('--tmc-teaching-width', `${100 * width / columns.clientWidth}%`);
-			sash.layout();
+			this.teachingRatio = Math.max(0, Math.min(1, (startWidth + currentX - startX) / columns.clientWidth));
+			resize();
 		}));
 		this.controls.add(sash.onDidReset(() => {
-			this.root.style.removeProperty('--tmc-teaching-width');
-			sash.layout();
+			this.teachingRatio = 0.6;
+			resize();
 		}));
 
 		let narrowOpen = false;
@@ -140,7 +145,7 @@ export class LessonEditor extends EditorPane {
 			}
 			if (split) {
 				practice.style.maxHeight = `${entry.contentRect.height}px`;
-				sash.layout();
+				resize();
 			} else {
 				practice.style.removeProperty('max-height');
 			}
