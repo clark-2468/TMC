@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as dom from '../../../../base/browser/dom.js';
+import { Orientation, Sash } from '../../../../base/browser/ui/sash/sash.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { DisposableStore } from '../../../../base/common/lifecycle.js';
 import { URI } from '../../../../base/common/uri.js';
@@ -65,6 +66,7 @@ export class LessonEditor extends EditorPane {
 
 	private readonly controls = this._register(new DisposableStore());
 	private root!: HTMLElement;
+	private teachingRatio = 0.6;
 	private stepHeading: HTMLHeadingElement | undefined;
 	private readonly tutor: LessonTutor;
 
@@ -108,6 +110,47 @@ export class LessonEditor extends EditorPane {
 
 	override layout(dimension: dom.Dimension): void {
 		dom.size(this.root, dimension.width, dimension.height);
+	}
+
+	private layoutPractice(columns: HTMLElement, instructions: HTMLElement, practice: HTMLDetailsElement): void {
+		// Allow 420px for the example, a 24px divider gap and 300px for the draft.
+		const sash = this.controls.add(new Sash(columns, {
+			getVerticalSashLeft: () => instructions.offsetWidth + 12 // Centre of the 24px column gap.
+		}, { orientation: Orientation.VERTICAL }));
+		const resize = () => {
+			const width = Math.max(420, Math.min(columns.clientWidth - 324, columns.clientWidth * this.teachingRatio));
+			columns.style.gridTemplateColumns = `${width}px minmax(0, 1fr)`;
+			sash.layout();
+		};
+		let startWidth = 0;
+		this.controls.add(sash.onDidStart(() => startWidth = instructions.offsetWidth));
+		this.controls.add(sash.onDidChange(({ startX, currentX }) => {
+			this.teachingRatio = Math.max(0, Math.min(1, (startWidth + currentX - startX) / columns.clientWidth));
+			resize();
+		}));
+		this.controls.add(sash.onDidReset(() => {
+			this.teachingRatio = 0.6;
+			resize();
+		}));
+
+		let narrowOpen = false;
+		const observer = this.controls.add(new dom.DisposableResizeObserver('LessonEditor.practice', ([entry]) => {
+			const split = entry.contentRect.width >= 744;
+			if (split !== columns.classList.contains('tmc-columns')) {
+				if (split) {
+					narrowOpen = practice.open;
+				}
+				practice.open = split || narrowOpen;
+				columns.classList.toggle('tmc-columns', split);
+			}
+			if (split) {
+				practice.style.maxHeight = `${entry.contentRect.height}px`;
+				resize();
+			} else {
+				practice.style.removeProperty('max-height');
+			}
+		}, dom.getWindow(this.root)));
+		this.controls.add(observer.observe(this.root));
 	}
 
 	override focus(): void {
@@ -162,14 +205,14 @@ export class LessonEditor extends EditorPane {
 		const check = annotated ? dom.$('section') : instructions;
 		dom.append(check, dom.$('h3', undefined, localize('lessonCheck', "Check")));
 		dom.append(check, dom.$('p.tmc-text', undefined, step.check));
+		const rows = annotated && step.code && step.lineNotes
+			? renderLessonAnnotations(instructions, step.code, step.lineNotes, this.themeService, this.controls)
+			: undefined;
 		if (step.exercise) {
 			const state = input.exercises.get(stepIndex) ?? { answer: '', checked: false, hintOpen: false };
 			input.exercises.set(stepIndex, state);
 			renderLessonExercise(instructions, step.exercise, state, this.controls);
 		}
-		const rows = annotated && step.code && step.lineNotes
-			? renderLessonAnnotations(instructions, step.code, step.lineNotes, this.themeService, this.controls)
-			: undefined;
 		if (step.animation && step.code) {
 			renderLessonTrace(instructions, step.code, step.animation.frames, this.controls, input.recordedTrace, rows);
 		}
@@ -178,6 +221,7 @@ export class LessonEditor extends EditorPane {
 		if (practice) {
 			dom.append(practice, dom.$('summary', undefined, localize('lessonPractice', "Practice")));
 			dom.append(columns, check);
+			this.layoutPractice(columns, instructions, practice);
 		}
 		const code = dom.append(practice ?? columns, dom.$('section'));
 		const codeLabel = localize('pythonDraft', "Python draft");
@@ -200,7 +244,7 @@ export class LessonEditor extends EditorPane {
 				}
 			}));
 		}
-		this.tutor.render(annotated ? columns : instructions, step, () => draft.getValue(), this.controls);
+		this.tutor.render(check, step, () => draft.getValue(), this.controls);
 
 		const actions = dom.append(code, dom.$('.tmc-navigation'));
 		const openDraft = dom.append(actions, dom.$('button', { type: 'button' }, localize('openPythonDraft', "Open Draft in Python Editor")));

@@ -53,6 +53,29 @@
 	gap: 24px;
 }
 
+.tmc-lesson .tmc-worked:not(.tmc-columns) > .monaco-sash,
+.tmc-lesson .tmc-worked.tmc-columns > .tmc-practice > summary {
+	display: none;
+}
+
+.tmc-lesson .tmc-worked.tmc-columns {
+	position: relative;
+	row-gap: 0;
+}
+
+.tmc-lesson .tmc-worked > .monaco-sash {
+	background: linear-gradient(var(--vscode-editorGroup-border), var(--vscode-editorGroup-border)) center / 1px 100% no-repeat;
+}
+
+.tmc-lesson .tmc-worked.tmc-columns > .tmc-practice {
+	grid-column: 2;
+	grid-row: 1 / span 2;
+	align-self: start;
+	position: sticky;
+	top: 0;
+	overflow: auto;
+}
+
 .tmc-lesson .tmc-text {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
@@ -205,16 +228,16 @@
 }
 
 @container (max-width: 620px) {
-	.tmc-lesson .tmc-example li {
+	.tmc-lesson .tmc-worked:not(.tmc-columns) .tmc-example li {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 6px;
 	}
 
-	.tmc-lesson .tmc-arrow {
+	.tmc-lesson .tmc-worked:not(.tmc-columns) .tmc-arrow {
 		display: none;
 	}
 
-	.tmc-lesson .tmc-note {
+	.tmc-lesson .tmc-worked:not(.tmc-columns) .tmc-note {
 		padding-inline-start: 3ch;
 	}
 }
