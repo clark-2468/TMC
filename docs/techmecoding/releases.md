@@ -1,5 +1,7 @@
 # Cross-platform releases
 
+See the [desktop Learning Mode v2 handover](desktop-v2-handover.md) for the accepted test revision and outstanding release decisions.
+
 Run **Actions → TMC cross-platform release → Run workflow** on a trusted revision to rehearse a release. Enter a label such as `v1.0.0-rc.1`. Download the six packages and `SHA256SUMS.txt` from the **verified-release** artefact. Manual runs never create a Release.
 
 For a release, tag the reviewed commit, for example with `git tag v1.0.0` followed by `git push origin v1.0.0`. Use a new v-prefixed semantic version for each release. The TMC distribution label is independent of the upstream Code - OSS engine version shown inside the editor. Four native jobs must succeed before publication credentials become available to the draft job. GitHub generates notes from repository history. Review those notes, checksums, signatures and downloads in **Releases → Drafts** before publishing. Protect release tags and restrict workflow changes to trusted maintainers.
