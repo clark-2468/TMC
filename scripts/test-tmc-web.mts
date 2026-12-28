@@ -166,8 +166,8 @@ async function checkProject(page: Page) {
 	const draft = editor.locator('.tmc-code .view-lines');
 	await draft.click();
 	await page.keyboard.press('ControlOrMeta+End');
-	await page.keyboard.insertText(' # café');
-	await expect(draft).toContainText('café');
+	await page.keyboard.insertText(' # caf\u00e9');
+	await expect(draft).toContainText('caf\u00e9');
 	await expect(status).toBeVisible();
 	await page.reload();
 	await page.locator('.monaco-workbench').waitFor();
@@ -182,7 +182,7 @@ async function checkProject(page: Page) {
 	await expect(practice).toBeVisible();
 	await practice.click();
 	await expect(status).toBeVisible();
-	await expect(draft).toContainText('café');
+	await expect(draft).toContainText('caf\u00e9');
 	await expect(answer).toHaveValue('2');
 	await expect(editor.locator('.tmc-exercise [role=status]')).toHaveText('Correct.');
 	await page.setViewportSize(viewport);
