@@ -94,6 +94,9 @@ async function checkLessons(page: Page) {
 			const annotated = !!step.lineNotes?.length;
 			if (annotated) {
 				const rows = editor.locator('.tmc-example li');
+				if (step.exercise && step.animation) {
+					await expect(editor.locator('.tmc-example ~ .tmc-exercise ~ .tmc-playback')).toHaveCount(1);
+				}
 				if (await editor.evaluate(node => node.scrollHeight > node.clientHeight)) {
 					await editor.evaluate(node => { node.scrollTop = 0; });
 					await editor.hover({ position: { x: 12, y: 60 } });
@@ -156,7 +159,10 @@ async function checkProject(page: Page) {
 	await answer.fill('2');
 	await button('Check answer').click();
 	const practice = editor.locator('.tmc-practice summary');
-	await practice.click();
+	const viewport = page.viewportSize()!;
+	await page.setViewportSize({ width: 1600, height: 900 });
+	await expect(practice).toBeHidden();
+	await expect(editor.locator('.tmc-practice')).toHaveCSS('position', 'sticky');
 	const draft = editor.locator('.tmc-code .view-lines');
 	await draft.click();
 	await page.keyboard.press('ControlOrMeta+End');
@@ -172,11 +178,14 @@ async function checkProject(page: Page) {
 	await page.locator('.quick-input-widget').getByText('Saved lesson', { exact: true }).first().click();
 	await expect(editor.locator('.tmc-note')).toHaveText('Show <b>2</b>.');
 	await expect(editor.locator('.tmc-source code')).toHaveText('print(2)');
+	await page.setViewportSize({ width: 700, height: 900 });
+	await expect(practice).toBeVisible();
 	await practice.click();
 	await expect(status).toBeVisible();
 	await expect(draft).toContainText('café');
 	await expect(answer).toHaveValue('2');
 	await expect(editor.locator('.tmc-exercise [role=status]')).toHaveText('Correct.');
+	await page.setViewportSize(viewport);
 	console.log('Reopened the saved step, exercise and Unicode draft after reload');
 }
 
