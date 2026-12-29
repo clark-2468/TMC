@@ -7,7 +7,6 @@ import * as fs from 'fs';
 import * as https from 'https';
 import * as path from 'path';
 import * as tar from 'tar';
-import * as zlib from 'zlib';
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
 
@@ -107,26 +106,13 @@ export function get(url: string, opts: https.RequestOptions): Promise<string> {
 }
 
 export function untar(filePath: string, destination: string, strip?: number): Promise<void> {
-	return new Promise((resolve, reject) => {
-		const readStream = fs.createReadStream(filePath);
-		const writeStream = zlib.createGunzip();
-		const extractStream = tar.extract({
-			cwd: destination,
-			strip,
-			strict: true,
-			onentry: (entry: any) => {
-				console.log(`Extracting ${entry.path}`);
-			}
-		});
-
-		readStream.on('error', reject);
-		writeStream.on('error', reject);
-		extractStream.on('error', reject);
-
-		extractStream.on('end', () => {
-			resolve();
-		});
-
-		readStream.pipe(writeStream).pipe(extractStream);
+	return tar.extract({
+		file: filePath,
+		cwd: destination,
+		strip,
+		strict: true,
+		onEntry: entry => {
+			console.log(`Extracting ${entry.path}`);
+		}
 	});
 }
