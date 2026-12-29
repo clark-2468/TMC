@@ -1,0 +1,7 @@
+Verified integrity mismatch rejection, reset, cancellation and the existing execution deadline
+Selected project imports, CSV, binary write-back, cancellation and assertion rollback passed
+Synchronous seek rendering samples, median and max ms 39 0.10499999998137355 0.6650000000372529
+Nested and circular imports, distinct same.py source IDs, cross-module exception, gaps and discarded project writes passed
+Synthetic profile site quota and usage in bytes 10737844714 426474
+Scientific startup including picker automation 6675 ms
+Verified isolated HTTPS workbench on chrome 159.0.8154.112 and absence of outbound requests, sockets and service workers

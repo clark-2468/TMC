@@ -1,0 +1,8 @@
+export B="$PWD" HOME="$PWD" PYVERSION=3.14.11 PYODIDE_JOBS=2 EMCC_CORES=2
+export P=$B/py S=$B/py/emsdk/emsdk/upstream/emscripten
+export EM_CONFIG=$P/emsdk/emsdk/.emscripten
+export PATH=$B/.local/bin:$S:$P/emsdk/emsdk/upstream/bin:$PATH
+export EMCC_LOCAL_PORTS="bzip2=$B/bz,zlib=$B/zl"
+export PYODIDE_ROOT=$P EM_DIR=$S
+export I=$P/cpython/installs/python-$PYVERSION
+export D=$P/cpython/build

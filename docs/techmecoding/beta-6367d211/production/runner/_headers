@@ -1,0 +1,9 @@
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Content-Type: text/html; charset=utf-8
+  Cross-Origin-Resource-Policy: cross-origin
+  Content-Security-Policy: default-src 'none'; script-src 'sha256-TFHUpX6C06XqRxYupouJ7m3iuIOWR4UVYKtClNvEUGI=' 'wasm-unsafe-eval' blob:; worker-src blob:; require-trusted-types-for 'script'; trusted-types bootstrap; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors https://tmc-beta-app.pages.dev
+  Cache-Control: no-cache

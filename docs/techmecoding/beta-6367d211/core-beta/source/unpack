@@ -1,0 +1,7 @@
+set -e
+cd "$P/cpython/build"
+for pair in "libffi ffi" "lzma xz" "zstd zstd" "sqlite3 sqlite" "hiwire hiwire"; do
+ set -- $pair; mkdir -p "$1"; tar xzf "$B/$2.tgz" --strip-components=1 -C "$1"
+done
+cd sqlite3
+./configure --disable-tcl && make sqlite3.c

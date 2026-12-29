@@ -1,0 +1,5 @@
+Core version strings passed. bzip2 1.0.8, liblzma 5.8.5, SQLite 3.55.0, zlib 1.3.2.
+559 standard library and Pyodide Python sources compile. Test tree absent.
+Source kit, native input checksums and notices passed.
+Expat 2.11.0 C files match the CPython SBOM archive apart from the recorded Windows guards.
+All 35 Expat and 7 libffi indexed upstream correction versions covered.

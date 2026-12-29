@@ -1,5 +1,7 @@
 # TechMeCoding web migration
 
+**Current release and roadmap** — [Live beta 6367d211, owner decisions, recovery and next steps](beta-6367d211/HANDOVER.md). The pre-beta status and instructions below are historical.
+
 **Phase 6 deployment preparation integrated** | [Security evidence](web-python-security.md) · [Dependency triage](web-dependencies.md) · [Compatibility by feature and lesson](web-compatibility.md) · [Build and test record](web-build.md) · [Product requirements](../TMC_REQUIREMENTS.md)
 
 The goal is to take a beginner from a prediction to a real, editable, multi-file Python project in a browser. Ordinary editing, execution, tracing and data analysis must work without local installation, an account, AI or uploading the project. Preserve desktop releases and real-tool instruction throughout. This document distinguishes the current baseline from proposals that need experiments and approval.

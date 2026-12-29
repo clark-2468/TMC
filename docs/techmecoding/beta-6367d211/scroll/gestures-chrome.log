@@ -1,0 +1,22 @@
+159.0.8154.112
+lesson wheel-step 480 3303 15
+lesson wheel-end 3303 3303 15
+lesson page 506 3303 15
+lesson end 3303 3303 15
+lesson drag 3303 3303 15
+lesson swipe-step 1496 3303 15
+lesson swipe-end 3303 3303 15
+trace wheel-step 480 801 15
+trace wheel-end 801 801 15
+trace page 252 801 15
+trace end 801 801 15
+trace drag 801 801 15
+trace swipe-step 494 801 15
+trace swipe-end 801 801 15
+project wheel-step 480 1156 15
+project wheel-end 1156 1156 15
+project page 192 1156 15
+project end 1156 1156 15
+project drag 1156 1156 15
+project swipe-step 286 1156 15
+project swipe-end 1156 1156 15

@@ -1,0 +1,111 @@
+--- a/src/vs/workbench/contrib/techMeCoding/browser/pythonExecution.ts
++++ b/src/vs/workbench/contrib/techMeCoding/browser/pythonExecution.ts
+@@ -23,7 +23,7 @@
+ import { IStatusbarEntryAccessor, IStatusbarService, StatusbarAlignment } from '../../../services/statusbar/browser/statusbar.js';
+ import { approvedRunner, createPythonSession, IPythonSnapshot, loadPythonAssets, type PythonFinishReason } from './pythonSandbox.js';
+ import type { RuntimeProject, RuntimeResult } from './projectRun.js';
+-import { resolveWheels } from './pythonPackages.js';
++import { libraries, resolveWheels } from './pythonPackages.js';
+ import { manifest } from './pythonProtocol.js';
+ import { projectTraceSources, traceSourceFits, type TraceBatch, type TraceEnd, type TraceSource } from './pythonTraceProtocol.js';
+ 
+@@ -319,7 +319,9 @@
+ 			cancelled: localize('cancelled', "Python stopped"),
+ 			timeout: localize('timeout', "Python stopped after 60 seconds"),
+ 			done: localize('done', "Python finished"),
+-			error: localize('error', "Python error. See Python output."),
++			error: libraries.some(name => this.output.includes(`ModuleNotFoundError: No module named '${name}'`))
++				? localize('missingLibrary', "In Explorer, choose Run with Libraries or Record with Libraries and tick the missing library for this run.")
++				: localize('error', "Python error. See Python output."),
+ 			limit: localize('limit', "Python stopped at the output limit"),
+ 			failed: localize('failed', "Python unavailable. Reset to retry.")
+ 		};
+--- a/src/vs/workbench/contrib/techMeCoding/browser/lessonEditor.ts
++++ b/src/vs/workbench/contrib/techMeCoding/browser/lessonEditor.ts
+@@ -3,6 +3,7 @@
+  *  Licensed under the MIT License. See License.txt in the project root for license information.
+  *--------------------------------------------------------------------------------------------*/
+ 
++import { enableNativePane } from './nativePane.js';
+ import * as dom from '../../../../base/browser/dom.js';
+ import { mainWindow } from '../../../../base/browser/window.js';
+ import { CancellationToken } from '../../../../base/common/cancellation.js';
+@@ -165,6 +166,9 @@
+ 
+ 	protected override createEditor(parent: HTMLElement): void {
+ 		this.root = dom.append(parent, dom.$('.tmc-lesson'));
++		if (isWeb) {
++			this._register(enableNativePane(this.root));
++		}
+ 	}
+ 
+ 	override async setInput(input: LessonEditorInput, options: IEditorOptions | undefined, context: IEditorOpenContext, token: CancellationToken): Promise<void> {
+@@ -289,6 +293,7 @@
+ 			automaticLayout: true,
+ 			minimap: { enabled: false },
+ 			scrollBeyondLastLine: false,
++			...(isWeb ? { scrollbar: { alwaysConsumeMouseWheel: false } } : {}),
+ 		}, { isSimpleWidget: true }));
+ 		const draft = input.getDraft(stepIndex, this.modelService, this.languageService);
+ 		editor.setModel(draft);
+--- a/src/vs/workbench/contrib/techMeCoding/browser/projectExplorer.ts
++++ b/src/vs/workbench/contrib/techMeCoding/browser/projectExplorer.ts
+@@ -3,7 +3,9 @@
+  *  Licensed under the MIT License. See License.txt in the project root for license information.
+  *--------------------------------------------------------------------------------------------*/
+ 
++import { enableNativePane } from './nativePane.js';
+ import * as dom from '../../../../base/browser/dom.js';
++import { Gesture } from '../../../../base/browser/touch.js';
+ import { mainWindow } from '../../../../base/browser/window.js';
+ import { RunOnceScheduler } from '../../../../base/common/async.js';
+ import { DisposableStore } from '../../../../base/common/lifecycle.js';
+@@ -103,6 +105,8 @@
+ 	protected override renderBody(container: HTMLElement): void {
+ 		super.renderBody(container);
+ 		const root = dom.append(container, dom.$('.tmc-project-files'));
++		this._register(Gesture.ignoreTarget(root));
++		this._register(enableNativePane(root));
+ 		const content = dom.append(root, dom.$('div'));
+ 		const { files, editors, prompts, notifications, commands, dialogs, copies, python } = this.instantiationService.invokeFunction(accessor => ({
+ 			files: accessor.get(IProjectFiles), editors: accessor.get(IEditorService), prompts: accessor.get(IQuickInputService),
+--- a/src/vs/workbench/contrib/techMeCoding/browser/lessonTrace.ts
++++ b/src/vs/workbench/contrib/techMeCoding/browser/lessonTrace.ts
+@@ -6,6 +6,7 @@
+ import * as dom from '../../../../base/browser/dom.js';
+ import { RunOnceScheduler } from '../../../../base/common/async.js';
+ import { DisposableStore } from '../../../../base/common/lifecycle.js';
++import { isWeb } from '../../../../base/common/platform.js';
+ import { localize } from '../../../../nls.js';
+ import { LessonFrame } from './lesson.js';
+ 
+@@ -18,6 +19,7 @@
+ 		? localize('recordedTraceSource', "These frames were recorded while Python ran the saved code below. Programme output and errors are in the terminal.")
+ 		: localize('lessonTraceSource', "The lesson author supplied this trace for the original example below.")));
+ 	const source = dom.append(section, dom.$('ol.tmc-trace-lines', {
++		...(isWeb ? { tabindex: '0' } : {}),
+ 		'aria-label': recorded ? localize('recordedTraceCode', "Recorded Python source") : localize('lessonTraceCode', "Original Python example")
+ 	}));
+ 	const lines = code.split(/\r\n|\r|\n/).map(text => {
+--- /dev/null
++++ b/src/vs/workbench/contrib/techMeCoding/browser/nativePane.ts
+@@ -0,0 +1,19 @@
++/*---------------------------------------------------------------------------------------------
++ *  Copyright (c) Microsoft Corporation. All rights reserved.
++ *  Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++import { addDisposableListener } from '../../../../base/browser/dom.js';
++import { IDisposable } from '../../../../base/common/lifecycle.js';
++
++// Native overflow panes need the browser default before the web workbench
++// cancels bubbled wheel events. Nested editors handle their own events first.
++export function enableNativePane(root: HTMLElement): IDisposable {
++	root.tabIndex = 0;
++	root.style.overscrollBehavior = 'contain';
++	return addDisposableListener(root, 'wheel', event => {
++		if (!event.ctrlKey && !event.metaKey) {
++			event.stopPropagation();
++		}
++	}, { passive: true });
++}
