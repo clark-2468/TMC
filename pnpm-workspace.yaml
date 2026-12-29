@@ -133,6 +133,7 @@ allowBuilds:
 overrides:
   '@vscode/component-explorer@0.2.1-161>zod': 4.6.7
   '@vscode/component-explorer-cli@0.2.1-163>zod': 4.6.7
+  'katex@<0.18.2': 0.18.10
   '@modelcontextprotocol/sdk@1': 1.32.2
   body-parser@2: 2.4.0
   '@gulp-sourcemaps/identity-map@2.0.1>postcss': 8.5.26
