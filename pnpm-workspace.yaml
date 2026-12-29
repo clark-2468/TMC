@@ -133,6 +133,7 @@ allowBuilds:
 overrides:
   '@vscode/component-explorer@0.2.1-161>zod': 4.6.7
   '@vscode/component-explorer-cli@0.2.1-163>zod': 4.6.7
+  '@vscode/sqlite3@5.1.12-vscode>tar': 8.0.2
   '@modelcontextprotocol/sdk@1': 1.32.2
   body-parser@2: 2.4.0
   '@gulp-sourcemaps/identity-map@2.0.1>postcss': 8.5.26
@@ -164,6 +165,7 @@ packageExtensions:
     dependencies:
       '@microsoft/applicationinsights-common': ^3.3.4
 patchedDependencies:
+  '@vscode/sqlite3@5.1.12-vscode': build/npm/patches/vscode-sqlite3-tar8.patch
   foundry-local-sdk: build/npm/patches/foundry-local-sdk.patch
   source-map-resolve@0.5.3: build/npm/patches/source-map-resolve@0.5.3.patch
   source-map-resolve@0.6.0: build/npm/patches/source-map-resolve@0.6.0.patch
