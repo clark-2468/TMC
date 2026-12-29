@@ -24,5 +24,6 @@ allowBuilds:
   fsevents@2.3.3: true
   keytar@7.9.0: true
 overrides:
+  '@vscode/component-explorer@0.2.1-161>zod': 4.6.7
   path-scurry>lru-cache: 11.2.1
   yauzl: ^3.3.1
